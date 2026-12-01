@@ -45,13 +45,15 @@ h1{font:400 clamp(60px,10.5vw,90px)/.95 'Sacramento',cursive;color:#405f50;margi
   position:relative}
 .cane::after{content:'✳';font-size:14px;color:#bf9882;background:var(--bg);padding:0 10px;
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.puzzle-timer{text-align:center;margin:10px 0 0;color:#547166;font-size:12px}
+.puzzle-timer summary{display:inline list-item;cursor:pointer}
+.puzzle-timer time{margin-left:7px;font-variant-numeric:tabular-nums}
 /* Staggered, editorial-style advent patchwork. The tile's photo becomes its face when completed. */
 .doors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:clamp(77px,17vw,151px);
-  grid-auto-flow:row dense;grid-template-rows:clamp(130px,22vw,195px) repeat(10,clamp(77px,17vw,151px));gap:9px}
+  grid-template-rows:clamp(130px,22vw,195px) repeat(10,clamp(77px,17vw,151px));gap:9px}
 .cell{min-width:0;min-height:0}
-.cell.wide{grid-column:span 2}
-.cell.tall{grid-row:span 2}
-.cell.feature{grid-column:span 2;grid-row:span 2}
+.cell.wide,.cell.feature{grid-column-end:span 2}
+.cell.tall,.cell.feature{grid-row-end:span 2}
 .door{
   --tile:#d9e9df;--ink:#2f574d;
   position:relative;display:block;width:100%;height:100%;min-height:0;overflow:hidden;
@@ -76,7 +78,7 @@ h1{font:400 clamp(60px,10.5vw,90px)/.95 'Sacramento',cursive;color:#405f50;margi
 .shade-7{--tile:#a9554e;--ink:#fff4e1}
 .door .date{position:absolute;top:9px;left:13px;z-index:3;
   font:800 clamp(24px,4.4vw,43px)/1 'DM Sans',sans-serif;letter-spacing:-.07em}
-.wide .door .date,.feature .door .date{font-size:clamp(32px,6vw,66px);top:12px;left:17px}
+.wide .door .date,.feature .door .date{font-size:clamp(32px,6vw,66px);left:17px}
 .tall .door .date{font-size:clamp(29px,5vw,54px)}
 .door .art{position:absolute;z-index:1;right:-6%;bottom:-10%;width:82%;height:82%;
   transform:rotate(-7deg);pointer-events:none;display:grid;place-items:center}
@@ -85,9 +87,16 @@ h1{font:400 clamp(60px,10.5vw,90px)/.95 'Sacramento',cursive;color:#405f50;margi
 .wide .door .art{width:56%;height:110%;right:2%;bottom:-11%;transform:rotate(7deg)}
 .tall .door .art{width:135%;height:64%;right:-25%;bottom:8%}
 .feature .door .art{width:95%;height:78%;right:-3%;bottom:-2%}
-.door .tile-word{position:absolute;z-index:2;bottom:15px;left:17px;display:none;
-  font:600 12px/1.2 'DM Sans',sans-serif;letter-spacing:.04em;max-width:42%;opacity:.78}
-.wide .door .tile-word,.feature .door .tile-word{display:block}
+.door.dated-face,.door.flip-tile .flip-back.dated-face{display:grid;grid-template-rows:minmax(0,1fr) auto}
+.tile-illustration{position:relative;display:block;min-height:0;overflow:hidden}
+.tile-theme{position:relative;margin:0 clamp(6px,1.5vw,13px);padding:5px 0 7px;border-top:1px solid color-mix(in srgb,currentColor 27%,transparent);
+  color:color-mix(in srgb,var(--ink) 84%,var(--caption-tint,#252b24));font:600 clamp(10px,1.7vw,15px)/1.16 'Fraunces',Georgia,serif;text-wrap:pretty;overflow-wrap:anywhere}
+.shade-6,.shade-7{--caption-tint:#fffaf1}
+.tile-theme.flip-answer{font-family:'DM Sans',sans-serif;font-size:clamp(9px,1.5vw,13px)}
+.door .tile-illustration:has(+ .tile-theme) .art{width:65%;height:88%;right:-3%;bottom:-7%}
+.wide .door .tile-illustration:has(+ .tile-theme) .art{width:45%;height:116%;right:7%;bottom:-15%}
+.tall .door .tile-illustration:has(+ .tile-theme) .art{width:110%;height:66%;right:-12%;bottom:5%}
+.feature .door .tile-illustration:has(+ .tile-theme) .art{width:81%;height:88%;right:0;bottom:-6%}
 .door .open-dot{position:absolute;z-index:3;right:11px;top:12px;border-radius:50%;width:6px;height:6px;
   background:currentColor;opacity:.75;box-shadow:0 0 0 4px rgba(255,255,255,.25)}
 .door:hover:not(.lock),.door:focus-visible{transform:translateY(-3px);
@@ -102,9 +111,8 @@ h1{font:400 clamp(60px,10.5vw,90px)/.95 'Sacramento',cursive;color:#405f50;margi
 .door.done{background:#e4e5d7;border:3px solid #f9efe0;
   box-shadow:0 0 0 1px #d8c6ad,0 4px 10px rgba(53,67,58,.1)}
 .door.done::before,.door.done::after{display:none}
-.door.done .art,.door.done .tile-word,.door.done .open-dot{display:none}
+.door.done .art,.door.done .open-dot{display:none}
 .door .memory-img{position:absolute;z-index:0;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.memory-img.photo-zoom-10{transform:scale(1.13);transform-origin:50% 50%}
 .door .memory-shade{position:absolute;inset:0;z-index:1;pointer-events:none;
   background:linear-gradient(180deg,rgba(25,42,32,.31),transparent 44%)}
 .door.done .date{font-size:17px;letter-spacing:0;top:9px;left:9px;
@@ -119,21 +127,28 @@ h1{font:400 clamp(60px,10.5vw,90px)/.95 'Sacramento',cursive;color:#405f50;margi
 .door .missing-photo svg{width:30px;height:30px}
 .door .missing-photo span{font-size:11px;font-weight:800;line-height:1.2}
 .board-head{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:0 0 12px}
+.board-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:5px 11px}
+.calendar-pdf-button{min-height:36px;padding:5px 12px;border:1px solid #b7c6b9;border-radius:999px;background:#fffaf1;color:#395944;
+  font:700 12px/1.2 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
+.calendar-pdf-button:hover{background:#edf2e9}
+.calendar-pdf-button:focus-visible{outline:2px solid #a0663f;outline-offset:3px}
+.calendar-pdf-button:disabled{cursor:wait;opacity:.72}
+.calendar-pdf-status{margin:0 0 10px;color:var(--red);font-size:13px}
+.calendar-pdf-status:empty{display:none}
 .board-heading{font:700 11px/1.5 'DM Sans',sans-serif;letter-spacing:.15em;text-transform:uppercase;
   color:#698171}
 .board-progress{font:700 11px/1.4 'DM Sans',sans-serif;color:#956960}
-.board-note{color:#829084;font-size:12px;text-align:center;margin:18px 0 3px}
-.board-note span{color:#b96f65;font-size:16px;vertical-align:middle}
 .progress-track{width:100%;height:4px;border-radius:10px;background:#ebe6d9;margin:12px 0 0;overflow:hidden}
 .progress-fill{height:100%;background:linear-gradient(90deg,#a4bba8,#c59183);transition:width .4s;border-radius:10px}
 .puzzle-title{font:600 clamp(34px,6vw,48px)/1.1 'Fraunces',serif;color:#476855;text-shadow:none;margin:6px 0}
+.puzzle-title:focus,.personal-puzzle.win>h2:focus{outline:none}
 .puzzle-hero{padding:3px 0 0}
 @media(max-width:520px){
   main{padding:6px 12px 42px}
   .doors{grid-auto-rows:clamp(70px,22vw,108px);grid-template-rows:clamp(108px,29vw,155px) repeat(10,clamp(70px,22vw,108px));gap:6px}
   .door .date{top:7px;left:8px;font-size:clamp(22px,6vw,32px)}
-  .wide .door .date,.feature .door .date{top:9px;left:12px;font-size:clamp(29px,8vw,44px)}
-  .door .tile-word{bottom:9px;left:12px;font-size:10px}
+  .wide .door .date,.feature .door .date{left:12px;font-size:clamp(29px,8vw,44px)}
+  .tile-theme{padding:3px 0 5px;font-size:clamp(9px,2.45vw,12px)}
   .door.done .date{left:6px;top:6px;font-size:13px;min-width:28px;height:28px}
   .door.done .memory-check{top:6px;right:6px;width:21px;height:21px;font-size:12px}
   .door .missing-photo span{font-size:9px}
@@ -205,13 +220,6 @@ input:focus{outline:0;border-color:var(--green)}
 @keyframes cf{to{transform:translate(var(--x),70vh) rotate(var(--r));opacity:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 
-/* Quick calendar switching only appears while TEST_MODE is true. */
-.test-picker-title{font-size:12px;text-align:center;letter-spacing:1.5px;text-transform:uppercase;margin:20px 0 8px;color:var(--mut)}
-.test-picker{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 0 24px}
-.test-friend{border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--fg);padding:9px 13px;font:800 13px Nunito,system-ui,sans-serif;cursor:pointer}
-.test-friend:hover{border-color:var(--green)}
-.switch-calendar{display:block;margin:6px auto 0;padding:7px 12px;border:0;background:transparent;color:var(--green);font:800 13px Nunito,system-ui,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-
 .home-shell{max-width:680px;margin:0 auto;position:relative}
 .floating-memories{position:relative;height:330px;max-width:680px;margin:18px auto 0;pointer-events:none;filter:saturate(.92)}
 .float-polaroid{position:absolute;width:150px;background:rgba(255,255,255,.68);padding:12px 12px 20px;border-radius:8px;
@@ -263,15 +271,12 @@ input:focus{outline:0;border-color:var(--green)}
   background-size:34px 35px,51px 47px;background-position:4px 4px,14px 20px;opacity:.65}
 .door.flip-tile .flip-back::after{content:'✧';position:absolute;right:10px;top:6px;font-size:16px;opacity:.48;pointer-events:none}
 .door.flip-tile .flip-back .art{display:grid;opacity:1}
-.door.flip-tile .flip-back .tile-word{display:none}
-.wide .door.flip-tile .flip-back .tile-word,.feature .door.flip-tile .flip-back .tile-word{display:block}
 .door.flip-tile .flip-back .date{font:800 clamp(24px,4.4vw,43px)/1 'DM Sans',sans-serif;
   letter-spacing:-.07em;top:9px;left:13px;width:auto;height:auto;min-width:0;padding:0;
   border-radius:0;background:none;color:inherit;box-shadow:none}
-.wide .door.flip-tile .flip-back .date,.feature .door.flip-tile .flip-back .date{font-size:clamp(32px,6vw,66px);top:12px;left:17px}
+.wide .door.flip-tile .flip-back .date,.feature .door.flip-tile .flip-back .date{font-size:clamp(32px,6vw,66px);left:17px}
 .tall .door.flip-tile .flip-back .date{font-size:clamp(29px,5vw,54px)}
 .door.flip-tile .flip-front .memory-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.door.flip-tile .flip-front .memory-img.photo-zoom-10{transform:scale(1.13);transform-origin:50% 50%}
 @media (prefers-reduced-motion:reduce){.door.flip-tile .flip-inner{transition:none}}
 .reset-progress{border:1px solid #d8c6bd;border-radius:999px;background:transparent;color:#956960;
   font:700 11px 'DM Sans',sans-serif;padding:7px 12px;cursor:pointer;margin:4px auto 12px;display:block}
@@ -287,13 +292,14 @@ input:focus{outline:0;border-color:var(--green)}
 .ladder-list{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:12px 0}.ladder-chip{background:#e6ede6;border-radius:7px;padding:9px 12px;font-weight:800;letter-spacing:.12em}
 .peg-row,.master-row{display:flex;gap:8px;align-items:center;justify-content:center;margin:13px 0}.peg{width:44px;height:44px;border:3px solid #fff8ec;border-radius:50%;cursor:pointer;box-shadow:0 2px 4px #0002}.small-peg{height:15px;width:15px;border-radius:50%;display:inline-block}.master-row{font-size:13px;margin:8px 0;gap:5px}
 .mini-grid{display:grid;gap:5px;max-width:350px;margin:16px auto}.mini-number,.queen-square,.waffle-cell,.strands-cell,.pic-cell{width:100%;aspect-ratio:1;min-width:0;border-radius:7px;border:1px solid #b7c6b9;background:#faf8ef;text-align:center;font:800 21px 'DM Sans',sans-serif;color:#405f50;cursor:pointer}.mini-number:disabled{background:#e2e9df;opacity:1;color:#365a47}.mini-number.box-right{border-right:3px solid #849c8b}.mini-number.box-bottom{border-bottom:3px solid #849c8b}
-.queen-square{font-size:29px}.waffle-cell{background:#efcf89}.waffle-cell.aligned{background:#a9d7b6}.waffle-cell.selected,.strands-cell.selected{outline:3px solid #b46462;background:#f6c9b9}.strands-cell.found{background:#aed9b7}.bee-letters{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;max-width:360px;margin:20px auto}.bee-letter{border:0;background:#e8d1ba;color:#59493f;width:62px;height:62px;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);font:800 23px 'DM Sans',sans-serif;cursor:pointer}.bee-letter.middle{background:#e4ad6e}.bee-results{text-align:center;font-size:13px;color:var(--green);margin:10px 0}
+.queen-square{font-size:29px}.waffle-cell{background:#efcf89}.waffle-cell.aligned{background:#a9d7b6}.waffle-cell.selected,.strands-cell.selected{outline:3px solid #b46462;background:#f6c9b9}.strands-cell.found{background:#aed9b7}
 .nonogram-wrap{max-width:385px;margin:auto}.pic-grid{display:grid;gap:3px;margin:16px 0}.pic-label{display:grid;place-items:center;font-size:12px;color:#5d7060}.pic-cell{border-radius:3px;background:#fff}.pic-cell.filled{background:#719a8b}
-.worldle-shape{width:min(230px,70vw);margin:12px auto}.worldle-shape svg{width:100%;height:auto}.globle-map{width:100%;margin:14px auto;max-width:490px}.globle-map svg{display:block;width:100%}.country-select{flex:1;min-width:0;max-width:100%;border-radius:12px;border:1px solid var(--line);padding:10px;background:var(--card);color:var(--fg);font:600 14px 'DM Sans',sans-serif}.guess-history{max-height:170px;overflow:auto}.guess-history p{font-size:13px;padding:8px;margin:4px;background:#eef1e8;border-radius:8px}.spotle-result{display:flex;flex-wrap:wrap;gap:9px;align-items:center;font-size:12px;margin:6px 0;padding:9px;background:#e7efe7;border-radius:8px}
-.flip-answer{position:absolute;z-index:5;left:7%;right:7%;bottom:8%;padding:6px 8px;background:rgba(255,251,241,.92);color:#345847;border-radius:7px;text-align:center;font:800 clamp(10px,1.8vw,16px)/1.25 'DM Sans',sans-serif;overflow-wrap:anywhere;box-shadow:0 2px 6px #0001}
-.door.flip-tile .flip-back:has(.flip-answer) .tile-word{display:none}
-.door.flip-tile .flip-back:has(.flip-answer) .art{height:63%;bottom:17%}
-@media(max-width:560px){.bee-letter{width:49px;height:49px}.mini-grid{max-width:310px}.flip-answer{font-size:10px;padding:4px}.puzzle-actions .btn{padding:10px 12px}}
+.guess-history{max-height:170px;overflow:auto}.guess-history p{font-size:13px;padding:8px;margin:4px;background:#eef1e8;border-radius:8px}
+@media(max-width:560px){.mini-grid{max-width:310px}.puzzle-actions .btn{padding:10px 12px}}
+@media(max-width:400px){
+  .door.dated-face .date,.door.flip-tile .flip-back .date{top:5px;left:6px;font-size:clamp(20px,6vw,24px)}
+  .wide .door.dated-face .date,.feature .door.dated-face .date,.wide .door.flip-tile .flip-back .date,.feature .door.flip-tile .flip-back .date{font-size:clamp(25px,8vw,34px)}
+}
 
 
 /* === Puzzled Pint Gals: magical interactive layer === */
@@ -332,17 +338,6 @@ body::before{content:"";position:fixed;inset:-35%;z-index:-1;pointer-events:none
 @media(hover:hover) and (pointer:fine){.doors .cell{transition:filter .2s ease}.doors .cell:hover{filter:drop-shadow(0 9px 10px rgba(82,109,91,.16))}.doors .door:not(.flip-tile):hover{transform:translateY(-4px) scale(1.014)}}
 .door.open .art svg{transform-origin:50% 70%}
 .door:focus-visible,.gallery-trigger:focus-visible,.snowglobe-stage:focus-visible{outline:3px solid #bb8574;outline-offset:4px}
-.win .pol{animation:photoEntrance .9s cubic-bezier(.2,.8,.24,1) both}
-@keyframes photoEntrance{from{opacity:0;transform:translateY(35px) rotate(-8deg) scale(.85)}to{opacity:1;transform:translateY(0) rotate(-2deg) scale(1)}}
-.memory-reveal{position:fixed;inset:0;z-index:90;pointer-events:none;display:grid;place-items:center;background:rgba(253,245,237,.73);backdrop-filter:blur(9px);animation:revealVeil 1.65s ease forwards;overflow:hidden}
-.memory-reveal .reveal-card{width:min(65vw,255px);padding:12px 12px 34px;background:#fffefa;box-shadow:0 25px 65px rgba(80,72,62,.2);transform:translateY(30vh) rotate(-20deg) scale(.65);animation:revealPhoto 1.52s cubic-bezier(.16,.86,.2,1) forwards}
-.memory-reveal .reveal-card img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}
-.memory-reveal .reveal-card div{height:150px;display:grid;place-items:center;background:#dce9e1;color:#587465;font-size:28px}
-.memory-reveal .reveal-title{position:absolute;top:11%;font:700 clamp(27px,6vw,45px)/1.15 'Sacramento',cursive;color:#476a59;animation:revealVeil 1.5s reverse}
-.memory-reveal .spark{position:absolute;left:50%;top:48%;color:#c6a26f;animation:sparkFly 1.2s ease-out both;animation-delay:.2s;font-size:20px}
-@keyframes sparkFly{to{transform:translate(var(--sx),var(--sy)) rotate(160deg);opacity:0}}
-@keyframes revealPhoto{0%{transform:translateY(35vh) rotate(-19deg) scale(.65);opacity:0}45%{transform:translateY(-20px) rotate(6deg) scale(1.06);opacity:1}100%{transform:translateY(0) rotate(-3deg) scale(1);opacity:1}}
-@keyframes revealVeil{0%,55%{opacity:1}100%{opacity:0}}
 .card .hint-panel{position:relative;padding:14px;margin-top:16px;border:1px solid rgba(255,255,255,.72);border-radius:18px;background:linear-gradient(125deg,rgba(255,255,255,.72),rgba(231,243,236,.62));box-shadow:0 5px 16px rgba(84,104,92,.07)}
 .hint-panel .hint-line{font:600 14px/1.6 'DM Sans',sans-serif;color:#5c7363;min-height:22px}
 .hint-panel .btn{background:#e7f0e9;color:#466956;box-shadow:none}
@@ -351,7 +346,8 @@ body::before{content:"";position:fixed;inset:-35%;z-index:-1;pointer-events:none
 .wr .t.g,.cg .gr,.xc:not(.blk) input:focus{animation:correctPop .42s cubic-bezier(.2,.8,.25,1)}
 @keyframes correctPop{0%{transform:scale(.92)}65%{transform:scale(1.08)}100%{transform:scale(1)}}
 .memory-tools{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:15px 0 23px}
-.gallery-trigger{border:1px solid #d3ddd4;border-radius:999px;padding:10px 17px;background:rgba(255,255,255,.74);color:#466b59;cursor:pointer;font:700 13px 'DM Sans',sans-serif;box-shadow:0 5px 12px rgba(60,82,67,.05)}
+.gallery-trigger{display:grid;place-items:center;width:45px;height:45px;border:1px solid #d3ddd4;border-radius:13px;background:rgba(255,255,255,.74);color:#466b59;cursor:pointer;box-shadow:0 5px 12px rgba(60,82,67,.05)}
+.gallery-trigger svg{width:22px;height:22px}
 .gallery-overlay{position:fixed;z-index:110;inset:0;background:rgba(28,47,43,.83);backdrop-filter:blur(16px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;color:#fffaf3;padding:22px}
 .gallery-overlay h2{font:400 clamp(39px,8vw,70px)/1 'Sacramento',cursive;margin:0}
 .gallery-counter{font-size:13px;letter-spacing:.11em;color:#e0e8dc}
@@ -360,6 +356,7 @@ body::before{content:"";position:fixed;inset:-35%;z-index:-1;pointer-events:none
 .gallery-card img{width:100%;height:100%;object-fit:cover;display:block}
 .gallery-card .empty{height:100%;background:#e7eee4;display:grid;place-items:center;color:#496956}
 .gallery-card .gallery-date{position:absolute;bottom:6px;left:0;right:0;text-align:center;color:#557263;font-size:12px;font-weight:700}
+.gallery-final-note{display:grid;place-items:center;padding:16px;color:#466653;text-align:center;font:400 clamp(20px,4.2vw,39px)/1.15 'Sacramento',cursive}
 .gallery-actions{display:flex;gap:14px;align-items:center}
 .gallery-actions button,.gallery-close{border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.13);border-radius:999px;color:#fff;padding:11px 18px;cursor:pointer;font:700 14px 'DM Sans',sans-serif}
 .gallery-close{position:absolute;right:18px;top:18px}
@@ -374,8 +371,8 @@ body::before{content:"";position:fixed;inset:-35%;z-index:-1;pointer-events:none
 .finale-gift.opened .finale-bow{transform:translateY(-55px) rotate(-10deg)}
 .finale-note{font-size:17px;font-weight:700;line-height:1.6;animation:correctPop .6s ease}
 .finale-box h3{font:400 40px 'Sacramento',cursive;margin:0;color:#a55c58}
-@media(max-width:520px){.snowglobe-section{margin-top:12px}.home-shell .float-polaroid{width:110px!important}.gallery-card{width:min(57vw,220px)}.gallery-stage{height:55vh}.memory-reveal .reveal-title{top:15%}}
-@media(prefers-reduced-motion:reduce){body::before{animation:none}.memory-reveal{animation:none;display:none}.gallery-card,.globe-rotator,.float-polaroid{transition:none!important;animation:none!important}}
+@media(max-width:520px){.snowglobe-section{margin-top:12px}.home-shell .float-polaroid{width:110px!important}.gallery-card{width:min(57vw,220px)}.gallery-stage{height:55vh}}
+@media(prefers-reduced-motion:reduce){body::before{animation:none}.gallery-card,.globe-rotator,.float-polaroid{transition:none!important;animation:none!important}}
 
 
 /* Embedded legacy puzzle interface: React shell supplies the global header and background. */
@@ -389,16 +386,35 @@ html.embed-mode .home-shell>.hero{display:none!important}
 html.embed-mode .home-shell>.cane{display:none!important}
 html.embed-mode .home-shell>.floating-memories{display:none!important}
 html.embed-mode .board-head{margin-top:10px!important}
-</style></head>
+</style>
+<link rel="stylesheet" href="./puzzles/personal-puzzles.css">
+<link rel="stylesheet" href="./puzzles/puzzle-picker.css">
+<link rel="stylesheet" href="./memory-reveal.css">
+</head>
 <body><div class="lights" id="lights"></div><main id="app"></main>
-<script>if(new URLSearchParams(location.search).has('embed'))document.documentElement.classList.add('embed-mode');</script><script>
+<script>if(new URLSearchParams(location.search).has('embed'))document.documentElement.classList.add('embed-mode');</script>
+<script type="module">
+import { puzzleSchedule } from './puzzles/puzzle-schedule.js';
+import { upasanaDays } from './puzzles/upasana.js';
+import { ramyaniDays } from './puzzles/ramyani.js';
+import { priyaDays } from './puzzles/priya.js';
+import { savaniDays } from './puzzles/savani.js';
+import { shreyaDays } from './puzzles/shreya.js';
+import { personalGames, pintMeter, personalAnswer } from './puzzles/personal-games.js';
+import { pintTab } from './puzzles/pint-tab.js';
+import { songPlayer } from './puzzles/song-player.js';
+import { revealMemory } from './memory-reveal.js';
+import { calendarCue } from './calendar-sound.js';
+import { puzzleProgress } from './puzzles/puzzle-progress.js';
+import { DRAWING_FAREWELL, readDrawing, saveDrawing } from './puzzles/drawing-memory.js';
+import { clearPreviewActivity, startCompetitionSession } from './puzzles/competition-session.js';
 /* ===== CONFIG: edit here =====
-   The 24 default daily games appear in DAILY_PUZZLES below.
+   The shared puzzle schedule lives in puzzles/puzzle-schedule.js. STARTER_PUZZLES holds the fallback data.
    To personalize one friend, set days:{8:{t:'songguess',answer:'Your Song',clues:['Clue 1','Clue 2']}}.
-   A one-word / short answer appears when hovering a revealed photo.
-   Use answerLabel:'Your answer' to explicitly set it, or answerLabel:'' to hide it.
+   Use flipCaption:'A theme caption' to describe a revealed photo tile's puzzle theme.
+   Otherwise a concise answer may appear. Use answerLabel:'' to hide the answer.
    WARNING: Personal puzzles and photos are embedded in the shared HTML source.
-   Calendar link = page link + #slug   (add -preview for an always-unlocked link: #slug-preview)
+   The embedded calendar receives its player and testing mode from the signed-in app.
    Add one photo per date with photos:{1:'photos/friend1-dec01.jpg',2:'photos/friend1-dec02.jpg'}
    Photo paths are relative to this HTML file. Images appear on tiles after a puzzle is solved.
    Optional: put photo and caption directly in a day override instead:
@@ -406,7 +422,11 @@ html.embed-mode .board-head{margin-top:10px!important}
    Types: wordle{word} connections{groups:[{name,words:[4]}]} crossword{grid,clues} semantle{ranked:[secret,...closest first]}
           scramble{answer,clue} riddle{q,a} hints{hints:[],answer}.  Optional title:'...' renames the puzzle. */
 const YEAR=2026;
-const TEST_MODE=false; /* Use a #friend-preview link to unlock every day and show the testing controls. */
+const photoSlots = slug => fetch('./data/'+slug+'-photos.json').then(response => response.ok ? response.json() : {}).catch(() => ({}));
+const [ramyaniPhotos,priyaPhotos,savaniPhotos,shreyaPhotos,photoLayouts] = await Promise.all([
+  ...['ramyani','priya','savani','shreya'].map(photoSlots),
+  fetch('./data/calendar-photos.json').then(response=>response.ok?response.json():{}).catch(()=>({})),
+]);
 const FRIENDS={
   upasana:{name:'Upasana',present:'Your present: (describe it here)',photos:{
     3:'./memories/upasana/day-03.jpg',
@@ -433,31 +453,43 @@ const FRIENDS={
     12:'./memories/upasana/day-12.jpg',
     16:'./memories/upasana/day-16.jpg',
     19:'./memories/upasana/day-19.jpg'
-  },days:{}},
-  savani:{name:'Savani',present:'Your present: (describe it here)',photos:{},days:{}},
-  ramyani:{name:'Ramyani',present:'Your present: (describe it here)',photos:{},days:{}},
-  shreya:{name:'Shreya',present:'Your present: (describe it here)',photos:{},days:{}},
-  priya:{name:'Priya',present:'Your present: (describe it here)',photos:{},days:{}}
+  },days:upasanaDays},
+  savani:{name:'Savani',photos:savaniPhotos,days:savaniDays,persistPuzzles:true},
+  ramyani:{name:'Ramyani',photos:ramyaniPhotos,days:ramyaniDays},
+  shreya:{name:'Shreya',photos:shreyaPhotos,days:shreyaDays,persistPuzzles:true,pintStyle:'sparkling'},
+  priya:{name:'Priya',photos:priyaPhotos,days:priyaDays,persistPuzzles:true}
 };
-const SAMPLES=[
- {t:'wordle',word:'SNOWY'},
- {t:'connections',groups:[{name:'Reindeer',words:['DASHER','DANCER','PRANCER','VIXEN']},{name:'Wrapping',words:['TAPE','BOW','RIBBON','TAG']},{name:'Winter drinks',words:['COCOA','CIDER','NOG','TODDY']},{name:'Snow ___',words:['MAN','FLAKE','BALL','ANGEL']}]},
- {t:'crossword',grid:['CAT','ARE','TEN'],clues:{'1A':'Feline pet','4A':'You ___ welcome','5A':'One more than nine','1D':'Feline pet','2D':'You ___ welcome','3D':'One more than nine'}},
- {t:'semantle',ranked:['winter','snow','cold','frost','ice','december','coat','freezing','blizzard','scarf']},
- {t:'scramble',answer:'MISTLETOE',clue:'Where you get kissed at Christmas'},
- {t:'riddle',q:'I have branches but no leaves, I wear lights, and presents sit beneath me. What am I?',a:['christmas tree','tree']},
- {t:'hints',hints:['I am a very famous animal.','I pull a sleigh.','My nose is red.'],answer:'Rudolph'}
-];
-const NAMES={wordle:'Wordle',connections:'Connections',crossword:'Mini Crossword',semantle:'Semantle',scramble:'Word Scramble',riddle:'Riddle',hints:'Who Am I?'};
+const embedded=new URLSearchParams(location.search).has('embed')&&window.parent!==window;
+const calendarContext=embedded?await new Promise(resolve=>{
+  const friend=location.hash.slice(1);
+  const announce=()=>parent.postMessage({type:'pint-calendar-ready',friend},location.origin);
+  const retry=setInterval(announce,350);
+  function receive(event){
+    const data=event.data;
+    if(event.origin!==location.origin||event.source!==parent||data?.type!=='pint-calendar-context'||data.friend!==friend)return;
+    clearInterval(retry);
+    removeEventListener('message',receive);
+    resolve(data);
+  }
+  addEventListener('message',receive);
+  announce();
+}):null;
+const testing=calendarContext?.testing===true;
+const calendarFriend=()=>calendarContext?.friend??location.hash.slice(1);
+if(calendarContext?.layout&&Object.hasOwn(FRIENDS,calendarContext.friend))photoLayouts[calendarContext.friend]=calendarContext.layout;
+const NAMES={wordle:'Wordle',connections:'Connections',crossword:'Mini Crossword',semantle:'Semantle',scramble:'Word Scramble',airdraw:'Drawing finale',hints:'Who Am I?'};
 /* ===== helpers ===== */
 const $=s=>document.querySelector(s);
 const h=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
-const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const shake=e=>{e.classList.remove('shake');void e.offsetWidth;e.classList.add('shake')};
 let mem={};
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))||mem[k]||[]}catch(e){return mem[k]||[]}};
-const save=(k,v)=>{mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const save=(k,v)=>{
+  mem[k]=v;
+  try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}
+  window.dispatchEvent(new Event('pint-progress-change'));
+};
 function confetti(){const c=['#c8102e','#0b6e4f','#f2b705','#ffffff','#e45a6b'];
   for(let i=0;i<70;i++){const s=h('i','cf');s.style.cssText='left:'+(50+(Math.random()-.5)*20)+'%;background:'+c[i%5]+';--x:'+((Math.random()-.5)*620)+'px;--r:'+(Math.random()*720)+'deg;animation-delay:'+Math.random()*.2+'s';document.body.append(s);setTimeout(()=>s.remove(),2300)}}
 /* decor: lights + snow */
@@ -489,357 +521,85 @@ const DRAWINGS={
   hat:`<path d="M16 70q10-44 64-57l-8 55z" fill="#c65f56" stroke="#964b49" stroke-width="2"/><path d="M15 64h60q9 0 9 10t-9 10H15q-9 0-9-10t9-10z" fill="#fff3e5"/><circle cx="81" cy="16" r="12" fill="#fff3e5"/>`,
   star:`<path d="m50 4 13 29 31 4-23 22 6 33-27-16-27 16 6-33L6 37l31-4z" fill="#e4b970" stroke="#ae8e57" stroke-width="2"/><path d="M50 20v41M33 44h34" stroke="#fbefd8" stroke-width="3"/>`
 };
+function tileArtSvg(type){
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" focusable="false">'+DRAWINGS[type]+'</svg>';
+}
 function festiveArt(type){
   const art=h('span','art a-'+type);art.setAttribute('aria-hidden','true');
-  art.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" focusable="false">'+DRAWINGS[type]+'</svg>';
+  art.innerHTML=tileArtSvg(type);
   return art;
 }
-const TILE_ART=['star','gingerbread','snowflake','tree','hat','bell','candy','ornament',
-                'stocking','mitten','wreath','snowman','holly','present','cocoa','bow',
-                'tree','snowflake','gingerbread','stocking','candy','hat','wreath','present'];
-const TILE_SIZES={2:'wide',4:'tall',5:'feature',9:'tall',11:'feature',12:'feature',
-                  13:'tall',14:'wide',17:'tall',20:'wide',22:'feature',24:'wide'};
-/* Explicitly packed mosaic: no orphaned holes in the last rows. */
-const TILE_PLACEMENT={
-  1:[1,1],
-  2:[1,2],
-  3:[1,4],
-  4:[2,1],
-  5:[2,2],
-  6:[2,4],
-  7:[3,4],
-  8:[4,1],
-  9:[4,2],
-  10:[4,3],
-  11:[5,3],
-  12:[6,1],
-  13:[7,3],
-  14:[8,1],
-  15:[4,4],
-  16:[5,1],
-  17:[7,4],
-  18:[9,1],
-  19:[9,2],
-  20:[9,3],
-  21:[11,3],
-  22:[10,1],
-  23:[11,4],
-  24:[10,3]
-};
-const TILE_SHADES=[5,7,0,2,3,5,1,0,6,3,4,2,5,0,1,6,2,3,4,7,0,3,1,2];
-const TILE_WORDS={2:'sweet little things',5:'jingle all the way',11:'all is bright',
-                  12:'let it snow',14:'warm & cozy',20:'joy to the world',22:'magic in the air',24:'with love ♥'};
-const PHOTO_ICON='<svg viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="8" width="22" height="16" rx="3"/><path d="M10 8l2-3h6l2 3"/><circle cx="14" cy="16" r="4"/></svg>';
-
-/* ===== puzzle engines ===== */
-function ask(el,answers,done,ph){
-  const f=h('div','row'),i=h('input'),b=h('button','btn','Check'),m=h('p','msg');i.placeholder=ph||'Your answer';
-  const go=()=>{if(answers.map(norm).includes(norm(i.value)))done();else{m.textContent='Not quite, try again!';shake(f)}};
-  b.onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};f.append(i,b);el.append(f,m);
-}
-function wordle(el,d,done){
-  const w=d.word.toUpperCase(),n=w.length,rank={x:1,y:2,g:3},ks={},rows=[],grid=h('div'),kb=h('div','kb'),m=h('p','msg');
-  let cur='',r=0,over=false;
-  for(let i=0;i<6;i++){const row=h('div','wr');for(let j=0;j<n;j++)row.append(h('span','t'));rows.push(row);grid.append(row)}
-  const paint=()=>[...rows[r].children].forEach((t,j)=>{t.textContent=cur[j]||'';t.classList.toggle('f',!!cur[j])});
-  const score=x=>{const o=Array(n).fill('x'),u=w.split('');
-    for(let k=0;k<n;k++)if(x[k]===w[k]){o[k]='g';u[k]=null}
-    for(let k=0;k<n;k++)if(o[k]==='x'){const p=u.indexOf(x[k]);if(p>-1){o[k]='y';u[p]=null}}
-    return o};
-  const reset=()=>{rows.forEach(rw=>[...rw.children].forEach(t=>{t.className='t';t.textContent='';t.style.animation=''}));
-    Object.values(ks).forEach(k=>{k.classList.remove('x','y','g');delete k.dataset.s});r=0;cur='';over=false};
-  const enter=()=>{
-    if(cur.length<n){m.textContent='Need '+n+' letters';shake(rows[r]);return}
-    const x=cur,row=rows[r];over=true;m.textContent='';
-    score(x).forEach((c,k)=>{const t=row.children[k];t.style.animation='flip .5s '+k*.2+'s both';
-      setTimeout(()=>{t.classList.remove('f');t.classList.add(c);const kk=ks[x[k]];
-        if(kk&&rank[c]>(rank[kk.dataset.s]||0)){kk.classList.remove('x','y','g');kk.classList.add(c);kk.dataset.s=c}},k*200+250)});
-    setTimeout(()=>{if(x===w)done();else if(r>=5){m.textContent='Out of guesses. Fresh board, try again!';reset()}else{r++;cur='';over=false}},n*200+600)};
-  const press=k=>{if(over)return;if(k==='ENTER')enter();else if(k==='DEL'){cur=cur.slice(0,-1);paint()}else if(cur.length<n){cur+=k;paint()}};
-  [[...'QWERTYUIOP'],[...'ASDFGHJKL'],['ENTER',...'ZXCVBNM','DEL']].forEach(rw=>{const kr=h('div','kr');
-    rw.forEach(k=>{const b=h('button','k'+(k.length>1?' w':''),k==='DEL'?'Del':k==='ENTER'?'Enter':k);
-      b.onmousedown=e=>e.preventDefault();b.onclick=()=>press(k);if(k.length===1)ks[k]=b;kr.append(b)});kb.append(kr)});
-  document.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key==='Backspace'?'DEL':e.key.toUpperCase();if(k==='ENTER'||k==='DEL'||/^[A-Z]$/.test(k))press(k)};
-  el.append(h('p','big','Guess the '+n+'-letter word in 6 tries'),grid,m,kb);
-}
-function connections(el,d,done){
-  const grid=h('div','cg'),solved=h('div'),m=h('p','msg'),bar=h('div','row'),cols=['#f6d04d','#7fcf8e','#7fb5f0','#d6a0e8'];
-  let sel=[],words=shuf(d.groups.flatMap(x=>x.words)),got=[],miss=0;
-  const draw=()=>{solved.textContent='';
-    got.forEach(gi=>{const x=d.groups[gi],r=h('div','gr');r.style.background=cols[gi%4];r.append(h('b',null,x.name),h('span',null,x.words.join(', ')));solved.append(r)});
-    grid.textContent='';
-    words.forEach(w=>{const c=h('button','cw'+(sel.includes(w)?' on':''),w);
-      c.onclick=()=>{sel=sel.includes(w)?sel.filter(y=>y!==w):(sel.length<4?[...sel,w]:sel);draw()};grid.append(c)})};
-  const sub=h('button','btn','Submit'),shb=h('button','btn ghost','Shuffle'),clr=h('button','btn ghost','Deselect');
-  sub.onclick=()=>{if(sel.length<4){m.textContent='Pick four words first';return}
-    const gi=d.groups.findIndex(x=>x.words.every(w=>sel.includes(w)));
-    if(gi>-1&&!got.includes(gi)){got.push(gi);words=words.filter(w=>!sel.includes(w));sel=[];m.textContent='';draw();if(got.length===d.groups.length)done()}
-    else{miss++;const best=Math.max(...d.groups.map(x=>x.words.filter(w=>sel.includes(w)).length));
-      m.textContent=(best===3?'One away! ':'Not a group. ')+'Mistakes: '+miss;shake(grid)}};
-  shb.onclick=()=>{words=shuf(words);draw()};clr.onclick=()=>{sel=[];draw()};
-  bar.style.justifyContent='center';bar.append(sub,shb,clr);
-  draw();el.append(h('p','big','Find the four groups of four'),solved,grid,bar,m);
-}
-function crossword(el,d,done){
-  const R=d.grid,H=R.length,W=R[0].length,C={},ins=[],g=h('div','xg'),m=h('p','msg');let dir='A';
-  g.style.gridTemplateColumns='repeat('+W+',46px)';
-  const wh=(r,c)=>r>=0&&c>=0&&r<H&&c<W&&R[r][c]!=='#';let n=0;
-  const mv=(r,c,dr,dc)=>{r+=dr;c+=dc;while(r>=0&&c>=0&&r<H&&c<W){if(wh(r,c)){C[r+','+c].focus();return}r+=dr;c+=dc}};
-  const step=()=>dir==='A'?[0,1]:[1,0];
-  for(let r=0;r<H;r++)for(let c=0;c<W;c++){
-    const cell=h('div','xc');
-    if(!wh(r,c)){cell.classList.add('blk');g.append(cell);continue}
-    if((!wh(r,c-1)&&wh(r,c+1))||(!wh(r-1,c)&&wh(r+1,c)))cell.append(h('small',null,++n));
-    const i=h('input');i.maxLength=1;i.dataset.a=R[r][c].toUpperCase();i.onfocus=()=>i.select();
-    i.oninput=()=>{i.value=i.value.slice(-1).toUpperCase();if(i.value)mv(r,c,...step())};
-    i.onkeydown=e=>{const D={ArrowRight:[0,1],ArrowLeft:[0,-1],ArrowDown:[1,0],ArrowUp:[-1,0]}[e.key];
-      if(D){e.preventDefault();mv(r,c,...D)}else if(e.key==='Backspace'&&!i.value){const s=step();mv(r,c,-s[0],-s[1])}};
-    C[r+','+c]=i;ins.push(i);cell.append(i);g.append(cell)}
-  const ul=h('ul','cl');Object.entries(d.clues).forEach(([k,v])=>ul.append(h('li',null,k+': '+v)));
-  const row=h('div','row'),db=h('button','btn ghost','Typing: Across'),b=h('button','btn','Check');row.style.justifyContent='center';
-  db.onclick=()=>{dir=dir==='A'?'D':'A';db.textContent='Typing: '+(dir==='A'?'Across':'Down')};
-  b.onclick=()=>{const bad=ins.filter(i=>i.value.toUpperCase()!==i.dataset.a);
-    if(!bad.length){done();return}
-    m.textContent=bad.length+' square'+(bad.length>1?'s are':' is')+' not right yet';
-    bad.filter(i=>i.value).forEach(i=>{i.parentNode.classList.add('bad');setTimeout(()=>i.parentNode.classList.remove('bad'),1200)});shake(g)};
-  row.append(db,b);el.append(g,ul,row,m);
-}
-function semantle(el,d,done){
-  const L=d.ranked.map(norm),N=L.length,list=h('div','sl'),m=h('p','msg'),f=h('div','row'),i=h('input'),b=h('button','btn','Guess');
-  let gs=[];i.placeholder='Type a word';
-  const go=()=>{const x=norm(i.value);if(!x)return;i.value='';
-    if(x===L[0]){done();return}
-    const k=L.indexOf(x);
-    if(k<0){m.textContent='"'+x+'" is ice cold. Try something closer.';shake(f);return}
-    m.textContent='';if(!gs.some(y=>y[1]===x))gs.push([k,x]);gs.sort((a,b)=>a[0]-b[0]);
-    list.textContent='';gs.forEach(([rk,w])=>{const p=(N-rk)/(N-1)*100,row=h('div','sr'),bar=h('s'),fill=h('i');
-      fill.style.cssText='width:'+Math.max(p,6)+'%;background:hsl('+Math.round(210*(1-p/100))+',85%,52%)';bar.append(fill);
-      row.append(h('span',null,w),bar,h('em',null,p>70?'Hot':p>40?'Warm':'Cool'));list.append(row)})};
-  b.onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};f.append(i,b);
-  el.append(h('p','big','Find my secret word'),h('p',null,'The closer your word is in meaning, the hotter it gets. Anything unrelated is ice cold.'),f,m,list);
-}
-function scramble(el,d,done){
-  const a=d.answer.toUpperCase().replace(/[^A-Z]/g,''),m=h('p','msg'),slots=h('div','wr'),pool=h('div','wr'),sb=h('button','btn ghost','Shuffle');
-  let L=shuf(a.split('')),pk=[];
-  const draw=()=>{slots.textContent='';pool.textContent='';
-    for(let i=0;i<a.length;i++){const t=h('button','t'+(pk[i]!=null?' f':''),pk[i]!=null?L[pk[i]]:'');
-      t.onclick=()=>{if(pk[i]!=null){pk.splice(i,1);draw()}};slots.append(t)}
-    L.forEach((ch,i)=>{if(pk.includes(i))return;const t=h('button','t tile',ch);
-      t.onclick=()=>{pk.push(i);draw();if(pk.length===a.length){if(pk.map(j=>L[j]).join('')===a)done();else{m.textContent='Not quite, try again!';shake(slots);setTimeout(()=>{pk=[];draw()},600)}}};
-      pool.append(t)})};
-  sb.onclick=()=>{L=shuf(L);pk=[];draw()};
-  draw();el.append(h('p','big',d.clue||'Tap the letters in the right order'),slots,h('p','eye','Letters'),pool,m);
-  const r=h('div','row');r.style.justifyContent='center';r.append(sb);el.append(r);
-}
-function hints(el,d,done){
-  const ol=h('ol','cl'),b=h('button','btn ghost','Reveal another hint');let n=1;
-  const sh=()=>{ol.textContent='';d.hints.slice(0,n).forEach(x=>ol.append(h('li',null,x)));b.disabled=n>=d.hints.length};
-  b.onclick=()=>{n++;sh()};sh();el.append(h('p','big','Who or what am I?'),ol,b);
-  ask(el,[d.answer,...(d.alt||[])],done);
-}
-
-/* ===== Additional daily game engines (all offline-capable) ===== */
-function intro(el,text){if(text)el.append(h('p','puzzle-instructions',text));}
-function notice(el){const m=h('p','msg');el.append(m);return m;}
-function action(el,label,fn,ghost=false){const b=h('button','btn'+(ghost?' ghost':''),label);b.type='button';b.onclick=fn;el.append(b);return b;}
-function textGuess(el,answers,done,placeholder='Your answer'){
-  ask(el,[].concat(answers).map(String),done,placeholder);
-}
-function rebus(el,d,done){
-  intro(el,'What familiar word or phrase does this arrangement represent?');
-  const visual=h('div','rebus-visual');visual.textContent=d.display||'STAND\n  I';el.append(visual);
-  textGuess(el,d.answers||[d.answer],done);
-}
-function wordladder(el,d,done){
-  const start=d.start.toUpperCase(),target=d.end.toUpperCase(),allowed=new Set((d.words||[]).map(w=>w.toUpperCase()));
-  let current=start,moves=0;const list=h('div','ladder-list'),msg=notice(el);
-  intro(el,'Change exactly one letter per step to get from '+start+' to '+target+'.');
-  const input=h('input');input.maxLength=start.length;input.placeholder='Next '+start.length+'-letter word';
-  const draw=()=>{list.append(h('span','ladder-chip',current))};draw();
-  const go=()=>{const next=input.value.trim().toUpperCase();input.value='';
-    const delta=[...current].filter((ch,i)=>ch!==next[i]).length;
-    if(next.length!==start.length||delta!==1||(!allowed.has(next)&&next!==target)){msg.textContent='Use a valid word changing exactly one letter.';return}
-    current=next;moves++;draw();msg.textContent='';if(current===target)done();else if(d.maxMoves&&moves>=d.maxMoves){msg.textContent='Move limit reached. Start again!';current=start;moves=0;list.textContent='';draw()}};
-  const row=h('div','row');row.append(input,action(h('span'), 'Add word',go));input.onkeydown=e=>{if(e.key==='Enter')go()};el.append(list,row,msg);
-}
-function cryptogram(el,d,done){
-  const plain=d.answer.toUpperCase(),shift=Number.isInteger(d.shift)?d.shift:7;
-  const coded=plain.replace(/[A-Z]/g,c=>String.fromCharCode(65+(c.charCodeAt(0)-65+shift)%26));
-  intro(el,'Every letter has been shifted by the same amount. Decode this secret phrase. Spaces stay in place.');
-  el.append(h('div','crypto-cipher',coded));textGuess(el,[d.answer],done,'Decoded phrase');
-}
-function mastermind(el,d,done){
-  const colors=d.colors||['#bf777a','#ddbd79','#80a99c','#8c95b7','#b5a0bf','#e09c72'];
-  const secret=d.code||[0,1,2,3],max=d.maxGuesses||10;let values=[0,0,0,0],tries=0;
-  intro(el,'Select a color for each peg, then submit. ● = correct color and position, ○ = correct color elsewhere.');
-  const pegs=h('div','peg-row'),history=h('div','peg-history'),m=notice(el);
-  const draw=()=>{pegs.textContent='';values.forEach((v,i)=>{const b=h('button','peg');b.style.background=colors[v];b.title='Peg '+(i+1)+' — click to change color';b.setAttribute('aria-label',b.title);b.onclick=()=>{values[i]=(values[i]+1)%colors.length;draw()};pegs.append(b)})};draw();
-  const go=()=>{const exact=values.filter((v,i)=>v===secret[i]).length;
-    const hits=colors.reduce((acc,_,c)=>acc+Math.min(values.filter(v=>v===c).length,secret.filter(v=>v===c).length),0);
-    const r=h('div','master-row');r.append(h('span',null,'Guess '+(++tries)+': '));values.forEach(v=>{const dot=h('i','small-peg');dot.style.background=colors[v];r.append(dot)});r.append(h('strong',null,'  '+ '●'.repeat(exact)+'○'.repeat(hits-exact)));history.prepend(r);
-    if(exact===secret.length){done();return}if(tries>=max){m.textContent='Out of guesses — fresh code, try again!';tries=0;history.textContent='';values=[0,0,0,0];draw()}};
-  el.append(pegs,action(h('div','puzzle-actions'),'Check code',go),history,m);
-}
-function sudoku(el,d,done){
-  const solution=d.solution||['1234','3412','2143','4321'],givens=d.givens||['1.34','3..2','2..3','43.1'],n=solution.length;
-  intro(el,'Fill the 4 × 4 grid with 1–4. Every row, column, and 2 × 2 box must contain each number once.');
-  const grid=h('div','mini-grid'),inputs=[];grid.style.gridTemplateColumns='repeat('+n+',minmax(0,1fr))';
-  for(let r=0;r<n;r++)for(let c=0;c<n;c++){const v=givens[r][c],input=h('input','mini-number'+((c===1)?' box-right':'')+((r===1)?' box-bottom':''));input.inputMode='numeric';input.maxLength=1;input.value=v==='.'?'':v;input.disabled=v!=='.';input.setAttribute('aria-label','Row '+(r+1)+' column '+(c+1));grid.append(input);inputs.push(input)}
-  const m=notice(el);action(el,'Check grid',()=>{const ans=inputs.map(x=>x.value.trim()).join('');if(ans===solution.join(''))done();else m.textContent='Not solved yet — check each row, column, and box.'});el.insertBefore(grid,m);
-}
-function queens(el,d,done){
-  const regions=d.regions||['AABB','AABB','CCDD','CCDD'],n=regions.length,selected=new Set(),board=h('div','mini-grid'),m=notice(el);
-  intro(el,'Place one crown in each row, column, and colored region. Crowns must not touch, even diagonally.');
-  board.style.gridTemplateColumns='repeat('+n+',minmax(0,1fr))';const shades=['#f0ced0','#d6e6df','#f2e6bd','#dce0ed','#d2c7df'];
-  for(let r=0;r<n;r++)for(let c=0;c<n;c++){const id=r*n+c,b=h('button','queen-square');b.style.background=shades[(regions[r].charCodeAt(c)-65)%shades.length];b.title='Row '+(r+1)+' column '+(c+1);b.onclick=()=>{if(selected.has(id))selected.delete(id);else selected.add(id);b.textContent=selected.has(id)?'♛':''};board.append(b)}
-  const go=()=>{const cells=[...selected].map(id=>[Math.floor(id/n),id%n]);
-    const safe=cells.length===n&&new Set(cells.map(x=>x[0])).size===n&&new Set(cells.map(x=>x[1])).size===n&&new Set(cells.map(x=>regions[x[0]][x[1]])).size===n&&cells.every((x,i)=>cells.every((y,j)=>i===j||Math.abs(x[0]-y[0])>1||Math.abs(x[1]-y[1])>1));
-    if(safe)done();else m.textContent='Not quite — check all rows, columns, regions, and diagonal neighbors.'};
-  el.append(board,action(h('div','puzzle-actions'),'Check crowns',go),m);
-}
-function nonogram(el,d,done){
-  const solution=d.grid||['01110','11111','11111','01110','00100'],size=solution.length,marked=Array.from({length:size},()=>Array(size).fill(false));
-  const clues=arr=>{let groups=[],cur=0;for(const x of arr){if(x==='1')cur++;else if(cur){groups.push(cur);cur=0}}if(cur)groups.push(cur);return groups.join(' ')||'0'};
-  intro(el,'Fill the squares to match the number clues. Each number is a continuous run of filled squares.');
-  const table=h('div','nonogram-wrap'),grid=h('div','pic-grid'),m=notice(el);grid.style.gridTemplateColumns='35px repeat('+size+',minmax(0,1fr))';
-  grid.append(h('span','pic-label',''));
-  for(let c=0;c<size;c++)grid.append(h('span','pic-label',clues(solution.map(row=>row[c]))));
-  for(let r=0;r<size;r++){grid.append(h('span','pic-label',clues(solution[r])));for(let c=0;c<size;c++){const b=h('button','pic-cell');b.setAttribute('aria-label','Row '+(r+1)+' column '+(c+1));b.onclick=()=>{marked[r][c]=!marked[r][c];b.classList.toggle('filled',marked[r][c])};grid.append(b)}}
-  table.append(grid);el.append(table,action(h('div','puzzle-actions'),'Check picture',()=>{if(marked.every((row,r)=>row.every((v,c)=>Number(v)===Number(solution[r][c]))))done();else m.textContent='Keep going — some cells do not match the clues yet.'}),m);
-}
-function waffle(el,d,done){
-  const target=d.grid||['CAT','ARE','TEN'],n=target.length,correct=target.join('').split(''),perm=d.start||'NETARECAT';
-  let values=perm.split(''),selected=-1,moves=0;const grid=h('div','mini-grid'),m=notice(el);
-  grid.style.gridTemplateColumns='repeat('+n+',minmax(0,1fr))';
-  intro(el,'Swap any two tiles to complete the words across and down. You have '+(d.maxSwaps||8)+' moves.');
-  const draw=()=>{grid.textContent='';values.forEach((ch,i)=>{const b=h('button','waffle-cell'+(selected===i?' selected':'')+(ch===correct[i]?' aligned':''),ch);b.onclick=()=>{if(selected<0){selected=i;draw();return}if(selected!==i){[values[i],values[selected]]=[values[selected],values[i]];moves++}selected=-1;draw();if(values.join('')===correct.join(''))done();else if(moves>=(d.maxSwaps||8)){m.textContent='No swaps left — board reset.';moves=0;values=perm.split('');draw()}};grid.append(b)})};draw();el.append(grid,m);
-}
-function spellingbee(el,d,done){
-  const letters=d.letters||'ACE LPRT'.replace(' ',''),center=d.center||'A',valid=new Set((d.words||[]).map(norm)),goal=d.goal||4,found=new Set(),display=h('div','bee-letters'),results=h('div','bee-results'),m=notice(el);
-  intro(el,'Build at least '+goal+' different words. Use only the given letters, include '+center+', and use at least 4 letters.');
-  const current=h('input');current.placeholder='Type a word';
-  [...letters].forEach(l=>{const b=h('button','bee-letter'+(l===center?' middle':''),l);b.onclick=()=>{current.value+=l;current.focus()};display.append(b)});
-  const go=()=>{const w=norm(current.value);current.value='';if(w.length<4||!w.includes(norm(center))||![...w].every(c=>norm(letters).includes(c))||!valid.has(w)||found.has(w)){m.textContent='Try another valid word (4+ letters, includes center).';return}found.add(w);results.textContent=[...found].join(' · ');m.textContent=found.size+' / '+goal+' words';if(found.size>=goal)done()};
-  const row=h('div','row');row.append(current,action(h('span'),'Submit',go));current.onkeydown=e=>{if(e.key==='Enter')go()};el.append(display,row,results,m);
-}
-function strands(el,d,done){
-  const lines=d.grid||['SNOW','TREE','COZY','GIFT'],words=(d.words||lines).map(norm),foundWords=new Set(),foundCells=new Set(),board=h('div','mini-grid'),progress=h('div','bee-results'),m=notice(el),N=lines.length;
-  intro(el,'Tap adjacent letters to spell each themed word. Press Check word to submit a path, or Clear to start over.');
-  board.style.gridTemplateColumns='repeat('+N+',minmax(0,1fr))';let path=[];
-  const btns=[];
-  const paint=()=>btns.forEach((b,i)=>{b.classList.toggle('selected',path.includes(i));b.classList.toggle('found',foundCells.has(i))});
-  const select=i=>{if(foundCells.has(i))return;if(path.includes(i))return;const prev=path[path.length-1];
-    if(prev!=null&&!(Math.abs(Math.floor(prev/N)-Math.floor(i/N))<=1&&Math.abs(prev%N-i%N)<=1)){m.textContent='Select a neighboring letter.';return}
-    path.push(i);m.textContent='';paint()};
-  const end=()=>{if(!path.length)return;const w=norm(path.map(i=>lines[Math.floor(i/N)][i%N]).join(''));
-    if(words.includes(w)&&!foundWords.has(w)){path.forEach(i=>foundCells.add(i));foundWords.add(w);progress.textContent='Found: '+[...foundWords].join(', ');m.textContent='Found '+w+'!';if(foundWords.size===words.length){done();return}}
-    else m.textContent='Not a target word — try another path.';
-    path=[];paint()};
-  lines.join('').split('').forEach((letter,i)=>{const b=h('button','strands-cell',letter);b.onclick=()=>select(i);btns.push(b);board.append(b)});
-  const controls=h('div','puzzle-actions');action(controls,'Check word',end);action(controls,'Clear path',()=>{path=[];paint();m.textContent=''},true);
-  el.append(board,controls,progress,m);
-}
-function pinpoint(el,d,done){
-  const clues=d.clues||['A weekend','Good food','Coffee','Friends','A late morning meal'];let visible=1;
-  intro(el,'Reveal clues one at a time and guess what connects them.');const list=h('ol','cl'),m=notice(el),controls=h('div','puzzle-actions');
-  const draw=()=>{list.textContent='';clues.slice(0,visible).forEach(c=>list.append(h('li',null,c)))};draw();
-  action(controls,'Reveal next clue',()=>{if(visible<clues.length){visible++;draw()}else m.textContent='All clues are showing — take your best guess!'},true);
-  el.append(list,controls);textGuess(el,d.answers||[d.answer],done);
-}
-function mysterysearch(el,d,done){
-  const grid=d.grid||['DANCE','PARTY','SMILE','CHEER','HAPPY'],words=(d.words||['DANCE','PARTY','SMILE','CHEER']).map(x=>x.toUpperCase()),N=grid.length,chosen=new Set(),found=new Set(),board=h('div','mini-grid'),m=notice(el),list=h('p','puzzle-instructions');
-  intro(el,'Find the hidden words in the grid. Tap letters in order, then submit your selection. After all words are found, read the remaining letters.');
-  board.style.gridTemplateColumns='repeat('+N+',minmax(0,1fr))';const tiles=[];
-  grid.join('').split('').forEach((ch,i)=>{const b=h('button','strands-cell',ch);b.onclick=()=>{if(found.has(i))return;if(chosen.has(i))chosen.delete(i);else chosen.add(i);b.classList.toggle('selected',chosen.has(i))};tiles.push(b);board.append(b)});
-  const refresh=()=>{tiles.forEach((b,i)=>{b.classList.toggle('selected',chosen.has(i));b.classList.toggle('found',found.has(i))});list.textContent='Find: '+words.filter(w=>!d._foundWords?.includes(w)).join(' · ')};
-  d={...d,_foundWords:[]};refresh();
-  const controls=h('div','puzzle-actions');action(controls,'Check selected word',()=>{const str=[...chosen].sort((a,b)=>a-b).map(i=>grid[Math.floor(i/N)][i%N]).join('');const word=words.find(w=>w===str||w===str.split('').reverse().join(''));
-    if(!word||d._foundWords.includes(word)){m.textContent='Select a complete hidden word.';return}d._foundWords.push(word);chosen.forEach(i=>found.add(i));chosen.clear();refresh();if(d._foundWords.length===words.length){m.textContent='All found! Enter the remaining letters below.';finish.style.display='flex'}else m.textContent='Found '+word+'!'},false);
-  action(controls,'Clear selection',()=>{chosen.clear();refresh()},true);
-  const finish=h('div','row');finish.style.display='none';const inp=h('input');inp.placeholder='Final hidden message';finish.append(inp,action(h('span'),'Reveal memory',()=>{if(norm(inp.value)===norm(d.answer))done();else m.textContent='Look at the unused letters again.'}));inp.onkeydown=e=>{if(e.key==='Enter')finish.querySelector('button').click()};
-  el.append(list,board,controls,finish,m);
-}
-const MINI_COUNTRIES=[
- {name:'India',lat:21,long:78,group:'Asia'}, {name:'France',lat:47,long:2,group:'Europe'},
- {name:'Brazil',lat:-11,long:-52,group:'South America'}, {name:'Japan',lat:36,long:138,group:'Asia'},
- {name:'Canada',lat:56,long:-106,group:'North America'}, {name:'Kenya',lat:0,long:38,group:'Africa'},
- {name:'Australia',lat:-25,long:134,group:'Oceania'}, {name:'Italy',lat:42,long:12,group:'Europe'},
- {name:'United States',lat:39,long:-98,group:'North America'}, {name:'Egypt',lat:27,long:30,group:'Africa'},
- {name:'South Africa',lat:-30,long:25,group:'Africa'}, {name:'United Kingdom',lat:54,long:-2,group:'Europe'}
+/* Days follow the top-left corner of each tile, row by row. */
+const TILE_LAYOUT=[
+  {row:1,column:1,art:'star',shade:5},
+  {row:1,column:2,art:'gingerbread',shade:7,size:'wide',caption:'sweet little things'},
+  {row:1,column:4,art:'snowflake',shade:0},
+  {row:2,column:1,art:'tree',shade:2,size:'tall'},
+  {row:2,column:2,art:'hat',shade:3,size:'feature',caption:'jingle all the way'},
+  {row:2,column:4,art:'bell',shade:5},
+  {row:3,column:4,art:'candy',shade:1},
+  {row:4,column:1,art:'ornament',shade:0},
+  {row:4,column:2,art:'stocking',shade:6,size:'tall'},
+  {row:4,column:3,art:'mitten',shade:3},
+  {row:4,column:4,art:'cocoa',shade:1},
+  {row:5,column:1,art:'bow',shade:6},
+  {row:5,column:3,art:'wreath',shade:4,size:'feature',caption:'all is bright'},
+  {row:6,column:1,art:'snowman',shade:2,size:'feature',caption:'let it snow'},
+  {row:7,column:3,art:'holly',shade:5,size:'tall'},
+  {row:7,column:4,art:'tree',shade:2,size:'tall'},
+  {row:8,column:1,art:'present',shade:0,size:'wide',caption:'warm & cozy'},
+  {row:9,column:1,art:'snowflake',shade:3},
+  {row:9,column:2,art:'gingerbread',shade:4},
+  {row:9,column:3,art:'stocking',shade:7,size:'wide',caption:'joy to the world'},
+  {row:10,column:1,art:'hat',shade:3,size:'feature',caption:'magic in the air'},
+  {row:10,column:3,art:'candy',shade:0},
+  {row:10,column:4,art:'wreath',shade:1},
+  {row:11,column:3,art:'present',shade:2,size:'wide',caption:'with love ♥'},
 ];
-function kmBetween(a,b){const r=Math.PI/180,dl=(b.long-a.long)*r,dp=(b.lat-a.lat)*r;
-  const x=Math.sin(dp/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dl/2)**2;return Math.round(6371*2*Math.asin(Math.min(1,Math.sqrt(x))))}
-function countryPicker(el,onGuess){const row=h('div','row'),sel=h('select','country-select');sel.append(h('option',null,'Select a country'));
-  MINI_COUNTRIES.forEach(c=>{const opt=h('option',null,c.name);opt.value=c.name;sel.append(opt)});row.append(sel,action(h('span'),'Guess',()=>{const c=MINI_COUNTRIES.find(x=>x.name===sel.value);if(c)onGuess(c)}));el.append(row)}
-function worldle(el,d,done){
-  const secret=MINI_COUNTRIES.find(x=>norm(x.name)===norm(d.answer))||MINI_COUNTRIES[0],history=h('div','guess-history'),m=notice(el);
-  intro(el,'Guess the country from its stylized silhouette. Each guess shows the distance to the answer.');
-  const outline=h('div','worldle-shape');outline.innerHTML=d.svg||'<svg viewBox="0 0 140 130" aria-label="Stylized country silhouette"><path d="M54 8 74 15 84 35 102 47 91 64 108 78 83 86 79 103 62 123 47 94 33 85 40 65 23 49 44 37Z" fill="#719c87"/></svg>';el.append(outline);
-  countryPicker(el,c=>{if(c.name===secret.name){done();return}history.prepend(h('p',null,c.name+': '+kmBetween(c,secret).toLocaleString()+' km away'));m.textContent='Try another country!'});el.append(history,m);
-}
-function globle(el,d,done){
-  const secret=MINI_COUNTRIES.find(x=>norm(x.name)===norm(d.answer))||MINI_COUNTRIES[0],history=h('div','guess-history'),m=notice(el);
-  intro(el,'Find the secret country. The closer your guess, the warmer its marker becomes on the mini world map.');
-  const map=h('div','globle-map');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 360 180');svg.innerHTML='<rect width="360" height="180" rx="14" fill="#dceae7"/><path d="M25 43 67 18 100 32 115 63 98 77 78 68 67 106 52 94 40 65ZM109 104l26-8 19 18-6 40-26 22-15-34ZM173 38l37-15 30 17 45-7 48 32-32 27-38-5-35 39-24-22-21-33ZM265 115l37-6 34 20-15 30-43-9Z" fill="#b7cfc4"/>';
-  const plot={};MINI_COUNTRIES.forEach(c=>{const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');dot.setAttribute('cx',(c.long+180).toFixed(1));dot.setAttribute('cy',(90-c.lat).toFixed(1));dot.setAttribute('r',4);dot.setAttribute('fill','#7d9d91');dot.setAttribute('opacity','.7');plot[c.name]=dot;svg.append(dot)});map.append(svg);el.append(map);
-  countryPicker(el,c=>{if(c.name===secret.name){done();return}const dist=kmBetween(c,secret);plot[c.name].setAttribute('fill',dist<2500?'#d95349':dist<6000?'#eda561':'#8094c8');plot[c.name].setAttribute('r',7);history.prepend(h('p',null,c.name+': '+dist.toLocaleString()+' km away'));m.textContent='Closer guesses glow warmer.'});el.append(history,m);
-}
-function spotle(el,d,done){
-  const artists=d.artists||[
-    {name:'Adele',genre:'Pop/Soul',country:'United Kingdom',debut:2006},
-    {name:'Taylor Swift',genre:'Pop',country:'United States',debut:2006},
-    {name:'Drake',genre:'Hip-Hop',country:'Canada',debut:2006},
-    {name:'Beyoncé',genre:'Pop/R&B',country:'United States',debut:1997},
-    {name:'Ed Sheeran',genre:'Pop',country:'United Kingdom',debut:2004},
-    {name:'Rihanna',genre:'Pop/R&B',country:'Barbados',debut:2005}];
-  const secret=artists.find(a=>norm(a.name)===norm(d.answer))||artists[0],history=h('div','guess-history'),m=notice(el),sel=h('select','country-select');
-  intro(el,'Guess the mystery artist! The feedback tells you whether the genre and nationality match, and whether their debut was earlier or later.');
-  sel.append(h('option',null,'Choose an artist'));artists.forEach(a=>{const o=h('option',null,a.name);o.value=a.name;sel.append(o)});
-  const row=h('div','row');row.append(sel,action(h('span'),'Guess',()=>{const guess=artists.find(a=>a.name===sel.value);if(!guess)return;if(guess.name===secret.name){done();return}
-    const result=h('div','spotle-result');result.append(h('strong',null,guess.name),h('span',null,'Genre: '+(guess.genre===secret.genre?'✓':'✕')),h('span',null,'Country: '+(guess.country===secret.country?'✓':'✕')),h('span',null,'Debut: '+(guess.debut===secret.debut?'✓':guess.debut>secret.debut?'Earlier ↓':'Later ↑')));history.prepend(result);m.textContent='Keep guessing!'}));el.append(row,history,m);
-}
-function songguess(el,d,done){
-  const clues=d.clues||['An upbeat pop song','Released in the 2010s','The chorus is about shaking off criticism','Artist: Taylor Swift'];let revealed=1;
-  intro(el,'Guess the song. Each incorrect attempt unlocks another clue. You can optionally add a licensed audio clip in the puzzle configuration.');
-  if(d.audio){const audio=h('audio');audio.controls=true;audio.src=d.audio;el.append(audio)}
-  const list=h('ol','cl'),m=notice(el);const show=()=>{list.textContent='';clues.slice(0,revealed).forEach(x=>list.append(h('li',null,x)))};show();
-  const row=h('div','row'),input=h('input');input.placeholder='Song title';const go=()=>{if([d.answer,...(d.alt||[])].some(x=>norm(x)===norm(input.value))){done();return}revealed=Math.min(clues.length,revealed+1);show();m.textContent='Not quite — another clue is revealed.'};
-  input.onkeydown=e=>{if(e.key==='Enter')go()};row.append(input,action(h('span'),'Guess',go));el.append(list,row,m);
-}
-function cryptic(el,d,done){intro(el,'Solve a tiny crossword with cryptic-style wordplay clues.');crossword(el,d,done)}
-
-const P={wordle,connections,crossword,semantle,hints,scramble,
-  rebus,wordladder,cryptogram,mastermind,sudoku,queens,nonogram,waffle,spellingbee,strands,pinpoint,mysterysearch,worldle,globle,spotle,songguess,cryptic,
-  riddle:(el,d,done)=>{el.append(h('p','big',d.q));ask(el,[].concat(d.a),done)}};
-
+const PHOTO_ICON='<svg viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="8" width="22" height="16" rx="3"/><path d="M10 8l2-3h6l2 3"/><circle cx="14" cy="16" r="4"/></svg>';
 
 /* Starter puzzles: 24 DIFFERENT formats. Each friend's days:{} can override
    any date with customized clues, answers, words, artist data, or puzzles. */
-const DAILY_PUZZLES={
-  1:{t:'rebus',title:'Rebus',display:'STAND\n    I',answer:'understand',answers:['understand','I understand'],hints:['Think about where I is located.']},
-  2:{t:'wordle',title:'Wordle',word:'COCOA',hints:['A warm winter drink.']},
-  3:{t:'queens',title:'Queens',regions:['AABB','AABB','CCDD','CCDD'],hints:['One crown per column.','Crowns in consecutive rows cannot be side-by-side.']},
-  4:{t:'spotle',title:'Spotle',answer:'Adele',hints:['This artist is British.','Famous for emotional ballads.']},
-  5:{t:'sudoku',title:'Mini Sudoku',solution:['1234','3412','2143','4321'],givens:['1.34','3..2','2..3','43.1'],hints:['Use the 2 × 2 boxes first.']},
-  6:{t:'cryptic',title:'Cryptic Crossword',grid:['CAT','ARE','TEN'],clues:{'1A':'Feline hiding in eduCATion (3)','4A':'Exist, hidden in cAREful (3)','5A':'Number hidden in ofTEN (3)','1D':'Feline hiding in eduCATion (3)','2D':'Exist, hidden in cAREful (3)','3D':'Number hidden in ofTEN (3)'},hints:['Every across answer has three letters.']},
-  7:{t:'connections',title:'Connections',groups:[{name:'Reindeer',words:['DASHER','DANCER','PRANCER','VIXEN']},{name:'Wrapping',words:['TAPE','BOW','RIBBON','TAG']},{name:'Winter drinks',words:['COCOA','CIDER','NOG','TODDY']},{name:'Snow ___',words:['MAN','FLAKE','BALL','ANGEL']}],hints:['One group contains reindeer names.']},
-  8:{t:'songguess',title:'Song Guess',answer:'Shake It Off',clues:['An upbeat pop anthem','Released in 2014','Its chorus is about ignoring critics','Artist: Taylor Swift'],hints:['The title includes a verb.']},
-  9:{t:'nonogram',title:'Nonogram',grid:['01110','11111','11111','01110','00100'],hints:['The drawing is a symbol of love.']},
-  10:{t:'wordladder',title:'Word Ladder',start:'COLD',end:'WARM',words:['CORD','CARD','WARD','WARM'],maxMoves:6,hints:['COLD → CORD is a valid first move.']},
-  11:{t:'worldle',title:'Worldle',answer:'India',hints:['The target country is in South Asia.']},
-  12:{t:'strands',title:'Strands',grid:['SNOW','TREE','COZY','GIFT'],words:['SNOW','TREE','COZY','GIFT'],hints:['All words relate to winter and gifting.']},
-  13:{t:'mastermind',title:'Mastermind',code:[3,1,0,2],maxGuesses:10,hints:['All four colors are different.']},
-  14:{t:'spellingbee',title:'Spelling Bee',letters:'ACELPRT',center:'A',words:['LACE','PACE','PART','CAPE','TRACE','PLATE','CARPET','PALACE'],goal:4,hints:['Try building words with P and A.']},
-  15:{t:'crossword',title:'Mini Crossword',grid:['CAT','ARE','TEN'],clues:{'1A':'Feline pet','4A':'You ___ welcome','5A':'One more than nine','1D':'Feline pet','2D':'You ___ welcome','3D':'One more than nine'},hints:['All answers are three letters.']},
-  16:{t:'globle',title:'Globle',answer:'Brazil',hints:['The target is in South America.']},
-  17:{t:'cryptogram',title:'Cryptogram',answer:'BEST FRIENDS FOREVER',shift:7,hints:['Try shifting the alphabet backward seven positions.']},
-  18:{t:'semantle',title:'Semantle',ranked:['winter','snow','cold','frost','ice','december','coat','freezing','blizzard','scarf'],hints:['Think about a season.']},
-  19:{t:'waffle',title:'Waffle',grid:['CAT','ARE','TEN'],start:'NETARECAT',maxSwaps:8,hints:['The finished grid makes the same three words across and down.']},
-  20:{t:'scramble',title:'Word Scramble',answer:'MISTLETOE',clue:'Where you get kissed at Christmas',hints:['A holiday plant.']},
-  21:{t:'hints',title:'Who Am I?',hints:['I am a very famous animal.','I pull a sleigh.','My nose is red.'],answer:'Rudolph'},
-  22:{t:'riddle',title:'Riddle',q:'I have branches but no leaves, I wear lights, and presents sit beneath me. What am I?',a:['christmas tree','tree'],hints:['You decorate me in December.']},
-  23:{t:'pinpoint',title:'Pinpoint',clues:['A weekend tradition','Hot drinks','Your favorite people','Something delicious','A late-morning meal'],answer:'brunch',answers:['brunch','going to brunch'],hints:['A social meal.']},
-  24:{t:'mysterysearch',title:'Mystery Word Search',grid:['DANCE','PARTY','SMILE','CHEER','HAPPY'],words:['DANCE','PARTY','SMILE','CHEER'],answer:'HAPPY',hints:['Find the four full horizontal words first.']}
+const STARTER_PUZZLES={
+  rebus:{title:'Rebus',flipCaption:'A word in an unexpected place',display:'STAND\n    I',displayLabel:'The letter I underneath the word STAND',answer:'understand',answers:['understand','I understand'],hints:['Think about where I is located.']},
+  wordle:{title:'Wordle',flipCaption:'Something warm after the cold',word:'COCOA',hints:['A warm winter drink.']},
+  queens:{title:'Queens',flipCaption:'A royal balancing act',figure:'crown',regions:['AABB','AABB','CCDD','CCDD'],hints:['One crown per column.','Crowns in consecutive rows cannot be side-by-side.']},
+  spotle:{title:'Spotle',flipCaption:'A voice worth turning up',answer:'Adele',hints:['This artist is British.','Famous for emotional ballads.'],
+    spotifyTrack:'2GblQ918RbkOs4Yo1Rpkcj',artistReward:'Adele · Rolling in the Deep',
+    answerPortrait:{name:'Adele',src:'./reveal-portraits/adele.jpg',alt:'Adele singing live in Nashville',
+      credit:{label:'Kristopher Harris',source:'https://commons.wikimedia.org/wiki/File:Adele_Live_2016_%28cropped%29.jpg',license:'https://creativecommons.org/licenses/by/2.0/',licenseLabel:'CC BY 2.0'}},
+    artistColumns:['Genre','Country','Debut'],artistInstructions:'Identify the mystery performer. Compare genre, country, and debut year.',
+    artists:[
+      ['Adele',[],'Pop/Soul','United Kingdom',2006],
+      ['Taylor Swift',[],'Pop','United States',2006],
+      ['Drake',[],'Hip-Hop','Canada',2006],
+      ['Beyoncé',[],'Pop/R&B','United States',1997],
+      ['Ed Sheeran',[],'Pop','United Kingdom',2004],
+      ['Rihanna',[],'Pop/R&B','Barbados',2005],
+    ]},
+  sudoku:{title:'Mini Sudoku',flipCaption:'Every number finds its place',solution:['1234','3412','2143','4321'],givens:['1.34','3..2','2..3','43.1'],hints:['Use the 2 × 2 boxes first.']},
+  cryptic:{title:'Cryptic Crossword',flipCaption:'Hiding in plain sight',grid:['CAT','ARE','TEN'],clues:{'1A':'Feline hiding in eduCATion (3)','4A':'Exist, hidden in cAREful (3)','5A':'Number hidden in ofTEN (3)','1D':'Feline hiding in eduCATion (3)','2D':'Exist, hidden in cAREful (3)','3D':'Number hidden in ofTEN (3)'},hints:['Every across answer has three letters.']},
+  connections:{title:'Connections',flipCaption:'A few of December’s favorite things',groups:[{name:'Reindeer',words:['DASHER','DANCER','PRANCER','VIXEN']},{name:'Wrapping',words:['TAPE','BOW','RIBBON','TAG']},{name:'Winter drinks',words:['COCOA','CIDER','NOG','TODDY']},{name:'Snow ___',words:['MAN','FLAKE','BALL','ANGEL']}],hints:['One group contains reindeer names.']},
+  songguess:{title:'Song Guess',flipCaption:'A dance break',answer:'Shake It Off',spotifyTrack:'0cqRj7pUJDkTCEsJkx8snD',clues:['An upbeat pop anthem','Released in 2014','Its chorus is about ignoring critics','Artist: Taylor Swift'],hints:['The title includes a verb.']},
+  nonogram:{title:'Nonogram',flipCaption:'A picture made of little squares',pictureLabel:'A little heart',pictureArt:'heart',grid:['01110','11111','11111','01110','00100'],hints:['The drawing is a symbol of love.']},
+  wordladder:{title:'Word Ladder',flipCaption:'One letter closer',start:'COLD',end:'WARM',maxMoves:6,hints:['COLD → CORD is a valid first move.']},
+  worldle:{title:'Worldle',flipCaption:'A postcard without an address',country:'IND',answer:'India',outlineLabel:'An unlabeled country with a broad north and a peninsula tapering to the south',hints:['The target country is in South Asia.']},
+  strands:{title:'Strands',flipCaption:'A bundle of winter words',grid:['SNOW','TREE','COZY','GIFT'],paths:{SNOW:[0,1,2,3],TREE:[4,5,6,7],COZY:[8,9,10,11],GIFT:[12,13,14,15]},hints:['All words relate to winter and gifting.']},
+  mastermind:{title:'Mastermind',flipCaption:'A code in color',paletteStyle:'pegs',code:[3,1,0,2],maxGuesses:10,hints:['All four colors are different.'],
+    colors:[['Rose','#bf777a'],['Gold','#ddbd79'],['Sage','#80a99c'],['Periwinkle','#8c95b7'],['Lavender','#b5a0bf'],['Peach','#e09c72']]},
+  spellingbee:{title:'Spelling Bee',flipCaption:'Seven letters, many words',letters:'ACELPRT',center:'A',goal:9,hints:['Try building words with P and A.'],
+    words:['LACE','PACE','PART','CAPE','TRACE','PLATE','CARPET','PALACE','ACRE','ALERT','ALTER','APPEAL','APPLE','AREA','ATTRACT','CARE','CATTLE','CLEAR','CREATE','LATER','PEAR','PETAL','PLACATE','PLACATER','PLATELET','RACE','REACT','REPEAT','TAPE','TEAR','TREAT']},
+  crossword:{title:'Mini Crossword',flipCaption:'A handful of crossings',grid:['CAT','ARE','TEN'],clues:{'1A':'Feline pet','4A':'You ___ welcome','5A':'One more than nine','1D':'Feline pet','2D':'You ___ welcome','3D':'One more than nine'},hints:['All answers are three letters.']},
+  globle:{title:'Globle',flipCaption:'A trail of warmer guesses',country:'BRA',answer:'Brazil',hints:['The target is in South America.']},
+  cryptogram:{title:'Cryptogram',flipCaption:'A secret note between friends',answer:'BEST FRIENDS FOREVER',shift:7,hints:['Try shifting the alphabet backward seven positions.']},
+  semantle:{title:'Semantle',flipCaption:'A chain of chilly associations',ranked:['winter','snow','cold','frost','ice','december','coat','freezing','blizzard','scarf'],hints:['Think about a season.']},
+  waffle:{title:'Waffle',flipCaption:'A little shuffle of the letters',grid:['CAT','ARE','TEN'],start:'NETARECAT',maxSwaps:8,hints:['The finished grid makes the same three words across and down.']},
+  scramble:{title:'Word Scramble',flipCaption:'A Christmas tradition overhead',answer:'MISTLETOE',clue:'Where you get kissed at Christmas',hints:['A holiday plant.']},
+  hints:{title:'Who Am I?',flipCaption:'Someone from the North Pole',hints:['I am a very famous animal.','I pull a sleigh.','My nose is red.'],answer:'Rudolph',
+    answerPortrait:{name:'Rudolph',src:'./reveal-portraits/rudolph.jpg',alt:'Illustration of Rudolph the Red-Nosed Reindeer in the snow'}},
+  airdraw:{title:'AirDraw',flipCaption:'A little memory in ink'},
+  pinpoint:{title:'Pinpoint',flipCaption:'A slow morning together',guessLabel:'What connects the clues?',clues:['A weekend tradition','Hot drinks','Your favorite people','Something delicious','A late-morning meal'],answer:'brunch',answers:['brunch','going to brunch'],hints:['A social meal.']},
+  mysterysearch:{title:'Mystery Word Search',flipCaption:'Birthday-party words',grid:['DANCE','PARTY','SMILE','CHEER','HAPPY'],paths:{DANCE:[0,1,2,3,4],PARTY:[5,6,7,8,9],SMILE:[10,11,12,13,14],CHEER:[15,16,17,18,19]},searchWordKind:'words',answer:'HAPPY',hints:['Find the four full horizontal words first.']}
 };
 const PUZZLE_LABELS={rebus:'Rebus',wordladder:'Word Ladder',cryptogram:'Cryptogram',mastermind:'Mastermind',sudoku:'Mini Sudoku',queens:'Queens',nonogram:'Nonogram',waffle:'Waffle',spellingbee:'Spelling Bee',strands:'Strands',pinpoint:'Pinpoint',mysterysearch:'Mystery Word Search',worldle:'Worldle',globle:'Globle',spotle:'Spotle',songguess:'Song Guess',cryptic:'Cryptic Crossword'};
 Object.assign(NAMES,PUZZLE_LABELS);
@@ -854,13 +614,26 @@ function answerFor(d){
 }
 function attachHints(el,d){
  if(!d.hints||!d.hints.length||d.t==='hints')return;
- let count=0;const box=h('div','hint-panel'),msg=h('p','hint-line'),btn=h('button','btn ghost','✧ Need a little magic hint?');
- btn.type='button';btn.onclick=()=>{if(count<d.hints.length){msg.textContent='Hint '+(count+1)+': '+d.hints[count++];if(count>=d.hints.length)btn.disabled=true}};
+ let count=Math.min(d.progress?.read('hints',0)??0,d.hints.length);
+ const box=h('div','hint-panel'),msg=h('p','hint-line'),btn=h('button','btn ghost','✧ Need a little magic hint?');
+ msg.setAttribute('aria-live','polite');
+ function paint(){
+   msg.textContent=count?'Hint '+count+': '+d.hints[count-1]:'';
+   btn.disabled=count>=d.hints.length;
+ }
+ btn.type='button';btn.onclick=()=>{if(count<d.hints.length){d.scoring?.hint();count++;d.progress?.write('hints',count);paint();}};
+ paint();
  box.append(btn,msg);el.append(box);
 }
 
 /* ===== app ===== */
-const dayData=(F,n)=>{const d=F.days[n]||DAILY_PUZZLES[n];return {...d,photo:(F.photos&&F.photos[n])||d.photo};};
+const dayData=(F,n)=>{
+  const t=puzzleSchedule[n-1],d=F.days[n]||STARTER_PUZZLES[t];
+  const slug=F.name.toLowerCase(),layout=photoLayouts[slug],source=layout?.order?.[n-1]??n;
+  const photoData=source===n?d:F.days[source];
+  const tileCrop=layout?.crops?.[source]??(slug==='upasana'&&source===10?{x:.5,y:.5,zoom:1.13}:null);
+  return {...d,t,photo:F.photos?.[source]||photoData?.photo,photoPos:photoData?.photoPos,cap:photoData?.cap,tileCrop,photoPending:F.photoPending};
+};
 function adventHero(person){
   const hero=h('div','hero');
   hero.append(h('p','eyebrow','a little winter magic'),h('h1',null,'Puzzled Pint Gals'),
@@ -925,16 +698,7 @@ function enableMagneticMemories(root){
  root.addEventListener('pointermove',e=>{for(const card of cards){const r=card.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),distance=Math.hypot(dx,dy),force=Math.max(0,1-distance/220);card.style.setProperty('--mx',(dx*force*.025).toFixed(1)+'px');card.style.setProperty('--my',(dy*force*.025).toFixed(1)+'px');card.style.opacity=String(.72+force*.19)}});
  root.addEventListener('pointerleave',()=>cards.forEach(card=>{card.style.removeProperty('--mx');card.style.removeProperty('--my');card.style.opacity=''}));
 }
-function cinematicReveal(puzzle,day,after){
- if(reducedMotion()){after();return}
- const overlay=h('div','memory-reveal'),title=h('p','reveal-title','A memory, unlocked!'),photo=h('div','reveal-card');
- if(puzzle.photo){const im=h('img');im.src=puzzle.photo;im.alt='';photo.append(im)}else photo.append(h('div',null,'♡'));
- overlay.append(title,photo);
- for(let i=0;i<16;i++){const star=h('span','spark',i%2?'✦':'✧');const ang=i*Math.PI*2/16;star.style.setProperty('--sx',Math.round(Math.cos(ang)*(100+i%4*30))+'px');star.style.setProperty('--sy',Math.round(Math.sin(ang)*(90+i%3*28))+'px');overlay.append(star)}
- document.body.append(overlay);
- setTimeout(()=>{overlay.remove();after()},1650);
-}
-function openMemoryGallery(F,solved,allowPreview){
+function openMemoryGallery(F,solved,allowPreview,drawing){
  const days=allowPreview?Array.from({length:24},(_,i)=>i+1):solved.filter(n=>n>=1&&n<=24).sort((a,b)=>a-b);
  if(!days.length)return;
  const overlay=h('section','gallery-overlay');overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','3D memory gallery');
@@ -942,23 +706,48 @@ function openMemoryGallery(F,solved,allowPreview){
  let index=0;const cards=days.map(day=>{const d=dayData(F,day),card=h('div','gallery-card');
   if(d.photo){const im=h('img');im.src=d.photo;im.alt='Memory from December '+day;im.loading='lazy';card.append(im)}else card.append(h('div','empty','♡'));
   card.append(h('span','gallery-date','December '+day));stage.append(card);return card});
- const draw=()=>{counter.textContent=(index+1)+' of '+days.length+' memories';cards.forEach((card,i)=>{const offset=i-index,abs=Math.abs(offset);card.style.transform=`translateX(calc(-50% + ${offset*58}%)) rotateY(${Math.max(-1,Math.min(1,offset))*-32}deg) translateZ(${-Math.min(abs,4)*100}px) scale(${Math.max(.65,1-abs*.12)})`;card.style.opacity=abs>2?'0':String(Math.max(.42,1-abs*.24));card.style.zIndex=String(30-abs);card.style.pointerEvents=abs===0?'auto':'none'})};
- const prev=h('button',null,'← Previous'),next=h('button',null,'Next →');prev.onclick=()=>{index=(index-1+days.length)%days.length;draw()};next.onclick=()=>{index=(index+1)%days.length;draw()};actions.append(prev,next);
- const dismiss=()=>{document.removeEventListener('keydown',keys);overlay.remove()};
+ const drawingUrl=drawing?URL.createObjectURL(drawing):null;
+ if(drawingUrl){
+   const card=h('div','gallery-card'),image=h('img');
+   image.src=drawingUrl;image.alt='Your Christmas drawing';
+   card.append(image,h('span','gallery-date','Your Christmas drawing'));
+   cards.push(card);
+   stage.append(card);
+ }
+ const farewell=h('div','gallery-card gallery-final-note',DRAWING_FAREWELL);
+ cards.push(farewell);stage.append(farewell);
+ const draw=()=>{counter.textContent=(index+1)+' / '+cards.length;cards.forEach((card,i)=>{const offset=i-index,abs=Math.abs(offset);card.style.transform=`translateX(calc(-50% + ${offset*58}%)) rotateY(${Math.max(-1,Math.min(1,offset))*-32}deg) translateZ(${-Math.min(abs,4)*100}px) scale(${Math.max(.65,1-abs*.12)})`;card.style.opacity=abs>2?'0':String(Math.max(.42,1-abs*.24));card.style.zIndex=String(30-abs);card.style.pointerEvents=abs===0?'auto':'none'})};
+ const prev=h('button',null,'← Previous'),next=h('button',null,'Next →');prev.onclick=()=>{index=(index-1+cards.length)%cards.length;draw()};next.onclick=()=>{index=(index+1)%cards.length;draw()};actions.append(prev,next);
+ const dismiss=()=>{document.removeEventListener('keydown',keys);if(drawingUrl)URL.revokeObjectURL(drawingUrl);overlay.remove()};
  const keys=e=>{if(e.key==='Escape')dismiss();else if(e.key==='ArrowLeft')prev.click();else if(e.key==='ArrowRight')next.click()};
  close.onclick=dismiss;overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss()});
  let start=null;stage.addEventListener('pointerdown',e=>{start=e.clientX});stage.addEventListener('pointerup',e=>{if(start==null)return;const diff=e.clientX-start;if(Math.abs(diff)>45)(diff<0?next:prev).click();start=null});
  overlay.append(close,heading,counter,stage,actions);document.body.append(overlay);document.addEventListener('keydown',keys);draw();close.focus();
 }
-function mountGalleryButton(app,F,solved,isPreview){
+function mountGalleryButton(app,F,solved,isPreview,slug){
+ if(window.parent!==window)return;
  const count=isPreview?24:solved.length;if(!count)return;
- const tools=h('div','memory-tools'),b=h('button','gallery-trigger','✧ Explore '+count+' memories in 3D');b.type='button';b.onclick=()=>openMemoryGallery(F,solved,isPreview);
+ const tools=h('div','memory-tools'),b=h('button','gallery-trigger');b.type='button';
+ b.setAttribute('aria-label','Memory gallery');
+ b.title=`Explore ${count} ${count===1?'memory':'memories'} in 3D`;
+ b.innerHTML=PHOTO_ICON;
+ b.onclick=async()=>{
+ const drawing=solved.includes(24)?await readDrawing(testing?'preview:'+slug:slug).catch(()=>null):null;
+   if(b.isConnected)openMemoryGallery(F,solved,isPreview,drawing);
+ };
  tools.append(b);app.append(tools);
 }
 function addChristmasFinale(box,F){
  const finale=h('section','finale-box'),title=h('h3',null,'A little something for you'),subtitle=h('p','sub','Tap the gift to unwrap your Christmas surprise'),gift=h('button','finale-gift'),bow=h('span','finale-bow','🎀'),lid=h('span','finale-lid'),base=h('span','finale-base'),note=h('div','finale-note');
  gift.setAttribute('aria-label','Open your Christmas gift');gift.append(base,lid,bow);
- gift.onclick=()=>{gift.classList.add('opened');gift.disabled=true;note.textContent=F.present||'Merry Christmas! ♡';if(!reducedMotion())confetti()};
+ gift.onclick=()=>{
+   const message=F.present||'Merry Christmas! ♡';
+   if(window.parent!==window){
+     parent.postMessage({type:'pint-finale',message},location.origin);
+     return;
+   }
+   calendarCue('gift');gift.classList.add('opened');gift.disabled=true;note.textContent=message;if(!reducedMotion())confetti();
+ };
  finale.append(title,subtitle,gift,note);box.append(finale);
 }
 function animatePuzzleBoard(box){
@@ -977,149 +766,340 @@ function home(app){
   b.onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()};
   f.append(i,b);
   shell.append(h('div','cane'),f,m);addSnowGlobe(shell);const memories=homeFloatingPhotos();shell.append(memories);enableMagneticMemories(shell);
-  if(TEST_MODE){
-    const hint=h('p','test-picker-title','Quick access while testing');
-    const picker=h('div','test-picker');
-    Object.keys(FRIENDS).forEach(slug=>{
-      const btn=h('button','test-friend',FRIENDS[slug].name);
-      btn.type='button';btn.onclick=()=>openCalendar(slug);picker.append(btn);
-    });
-    shell.append(hint,picker);
-  }
   app.append(shell);
 }
-function addMemoryFace(button,day,puzzle,isPreview=false){
+function addDateFace(face,day,art,caption,kind){
+  face.classList.add('dated-face');
+  const illustration=h('span','tile-illustration');
+  illustration.append(h('span','date',String(day).padStart(2,'0')),festiveArt(art));
+  face.append(illustration);
+  if(!caption)return;
+  const label=h('span',kind?'tile-theme '+kind:'tile-theme',caption);
+  face.append(label);
+  return label;
+}
+function addMemoryFace(button,day,puzzle,tile){
   // The front is just the memory photograph. Hover, focus, or tap reveals
-  // the original illustrated numbered date on the reverse.
+  // the illustrated date and its caption on the reverse.
   button.textContent='';
   button.classList.add('flip-tile');
   const inner=h('span','flip-inner'),front=h('span','flip-face flip-front'),back=h('span','flip-face flip-back');
   if(puzzle.photo){
-    const im=h('img','memory-img'+(day===10?' photo-zoom-10':''));
+    const im=h('img','memory-img');
     im.src=puzzle.photo; im.alt=''; im.loading='lazy';
     if(puzzle.photoPos)im.style.objectPosition=puzzle.photoPos;
-    im.onerror=()=>{im.remove();front.append(missingPhoto());};
+    if(puzzle.tileCrop){
+      const {x,y,zoom}=puzzle.tileCrop,position=`${x*100}% ${y*100}%`;
+      im.style.objectPosition=im.style.transformOrigin=position;
+      im.style.transform=`scale(${zoom})`;
+    }
+    im.onerror=()=>{im.remove();front.append(missingPhoto(puzzle.photoPending));};
     front.append(im);
-  } else front.append(missingPhoto());
-  back.append(h('span','date',String(day).padStart(2,'0')),festiveArt(TILE_ART[day-1]));
-  if(TILE_WORDS[day])back.append(h('span','tile-word',TILE_WORDS[day]));
-  const answer=answerFor(puzzle);
-  if(answer)back.append(h('span','flip-answer','Answer: '+answer));
+  } else front.append(missingPhoto(puzzle.photoPending));
+  const caption=puzzle.flipCaption;
+  const answer=caption?'':answerFor(puzzle);
+  const label=addDateFace(back,day,tile.art,caption||(answer?'Answer: '+answer:tile.caption),caption?'flip-caption':answer?'flip-answer':'');
+  if(label&&(caption||answer)){
+    label.id='flip-caption-'+day;
+    button.setAttribute('aria-describedby',label.id);
+  }
   inner.append(front,back);button.append(inner);
-  button.title='December '+day+' — hover to see the date and puzzle answer (when applicable)';
+  button.title='December '+day+(caption?'':' — hover to see the date and puzzle answer (when applicable)');
 }
-function missingPhoto(){
+function missingPhoto(pending=false){
   const ph=h('span','missing-photo');ph.innerHTML=PHOTO_ICON;
-  ph.append(h('span',null,'Your photo here'));
+  ph.append(h('span',null,pending?'Photo coming soon':'Your photo here'));
   return ph;
 }
 let showAllPhotosForTesting=false; // visual preview only; never writes completion progress
+let disposePuzzle;
+let pintVisit=0;
+const displayedPintFills=new Map();
 function render(){
+  disposePuzzle?.();disposePuzzle=null;
   document.onkeydown=null;
-  const key=location.hash.slice(1),prev=key.endsWith('-preview'),slug=prev?key.slice(0,-8):key,F=FRIENDS[slug],app=$('#app');
-  app.textContent='';if(!F)return home(app);
-  const sk='adv:'+slug,isOpen=n=>TEST_MODE||prev||new Date()>=new Date(YEAR,11,n);
+  const slug=calendarFriend(),app=$('#app');
+  app.textContent='';if(!Object.hasOwn(FRIENDS,slug))return home(app);
+  const F=FRIENDS[slug],sk=(testing?'adv-preview:':'adv:')+slug;
+  const progressSlug=testing?'preview:'+slug:slug;
+  const isOpen=n=>testing||new Date()>=new Date(YEAR,11,n);
   const solved=load(sk),completed=solved.filter(n=>Number.isInteger(n)&&n>=1&&n<=24).length;
   app.append(adventHero(F.name));
-  if(TEST_MODE||prev){
-    const switchButton=h('button','switch-calendar','← Switch calendar');
-    switchButton.type='button';
-    switchButton.onclick=()=>{
-      if(window.parent!==window){parent.postMessage({type:'pint-home'},location.origin);return}
-      location.hash='';render();
-    };
-    app.append(switchButton);
-  }
   app.append(h('div','cane'));
-  const boardHead=h('div','board-head');
-  boardHead.append(h('span','board-heading','YOUR DECEMBER COLLECTION'),
-                   h('span','board-progress',completed+' / 24 memories'));
-  app.append(boardHead);
+  const boardHead=h('div','board-head'),boardActions=h('div','board-actions');
+  const pdfButton=h('button','calendar-pdf-button','Download gallery');
+  const pdfStatus=h('p','calendar-pdf-status');
+  pdfButton.type='button';pdfStatus.setAttribute('role','status');
+  boardActions.append(h('span','board-progress',completed+' / 24 memories'),pdfButton);
+  boardHead.append(h('span','board-heading','YOUR DECEMBER COLLECTION'),boardActions);
+  app.append(boardHead,pdfStatus);
+  if(Object.values(F.days).some(day=>day.pints)){
+    const visitKey='pint-tab-visit:'+slug;
+    let visit=pintVisit++;
+    try{
+      const stored=Number(sessionStorage.getItem(visitKey));
+      if(Number.isSafeInteger(stored)&&stored>=0)visit=stored;
+      sessionStorage.setItem(visitKey,String(visit+1));
+    }catch(e){}
+    const {label,fill,joke}=pintTab(F.days,solved,visit,F.pintStyle);
+    const previous=displayedPintFills.get(slug)||0;
+    displayedPintFills.set(slug,fill);
+    const tab=h('p','pint-tab');
+    const mug=h('button','pint-mug');
+    mug.type='button';
+    if(F.pintStyle)mug.dataset.pintStyle=F.pintStyle;
+    mug.setAttribute('aria-label',F.pintStyle==='sparkling'?'Clink your sparkling peach mug':'Clink your pint mug');
+    mug.dataset.adventCue='cheers';
+    mug.style.setProperty('--pint-fill',(100*fill)+'%');
+    mug.style.setProperty('--pint-from',(100*previous)+'%');
+    if(previous!==fill)mug.classList.add('is-pouring');
+    const art=h('span','pint-mug-art'),glass=h('span','pint-mug-glass');
+    art.setAttribute('aria-hidden','true');
+    if(fill)glass.append(h('span','pint-mug-beer'));
+    art.append(glass);mug.append(art);
+    mug.onclick=()=>{
+      if(reducedMotion())return;
+      mug.classList.remove('is-clinking');
+      void art.offsetWidth;
+      mug.classList.add('is-clinking');
+    };
+    art.addEventListener('animationend',event=>{
+      if(event.animationName==='mug-clink')mug.classList.remove('is-clinking');
+    });
+    const note=h('em','pint-tab-note',joke);
+    tab.append(mug,h('strong',null,label),note);
+    app.append(tab);
+  }
   // Testing-only visual switch: does not unlock days, solve puzzles, or change saved progress.
-  if(TEST_MODE||prev){
+  if(testing){
     const previewBar=h('div','photo-preview-bar');
     const toggle=h('label','photo-preview-toggle');
     const checkbox=h('input');checkbox.type='checkbox';checkbox.checked=showAllPhotosForTesting;
     checkbox.setAttribute('aria-label','Preview all 24 photos');
-    checkbox.onchange=()=>{showAllPhotosForTesting=checkbox.checked;render();};
+    checkbox.onchange=()=>{
+      showAllPhotosForTesting=checkbox.checked;render();
+      window.dispatchEvent(new Event('pint-progress-change'));
+    };
     toggle.append(checkbox,h('span',null,'Show all photos (testing)'));
     previewBar.append(toggle,h('span','photo-preview-help',showAllPhotosForTesting?'Preview only — puzzle progress is unchanged':'See the completed photo mosaic without solving puzzles'));
     app.append(previewBar);
     const reset=h('button','reset-progress','Reset solved puzzles (testing)');
     reset.type='button';
     reset.onclick=()=>{
-      if(confirm('Reset all solved puzzle progress for '+F.name+' on this browser? Your photos and puzzle setup will stay the same.')){
-        try{localStorage.removeItem(sk);}catch(e){}
-        delete mem[sk];showAllPhotosForTesting=false;render();
+      if(confirm('Reset the testing progress for '+F.name+'?')){
+        for(let day=1;day<=24;day++){
+          if(F.persistPuzzles)puzzleProgress(progressSlug,day).clear();
+          clearPreviewActivity(slug,day);
+        }
+        save(sk,[]);showAllPhotosForTesting=false;render();
       }
     };
     app.append(reset);
   }
-  const doors=h('div','doors'),msg=h('p','msg');
-  for(let n=1;n<=24;n++){
+  const doors=h('div','doors'),msg=h('p','msg'),printTiles=[];
+  const photoPreview=testing&&showAllPhotosForTesting;
+  for(const [index,tile] of TILE_LAYOUT.entries()){
+    const n=index+1,{row,column,size,shade}=tile;
     const ok=isOpen(n),dn=solved.includes(n),nm=dayData(F,n);
-    const cell=h('div','cell'+(TILE_SIZES[n]?' '+TILE_SIZES[n]:''));
-    const [tileRow,tileCol]=TILE_PLACEMENT[n];
-    cell.style.gridRow=tileRow+' / span '+(TILE_SIZES[n]==='tall'||TILE_SIZES[n]==='feature'?2:1);
-    cell.style.gridColumn=tileCol+' / span '+(TILE_SIZES[n]==='wide'||TILE_SIZES[n]==='feature'?2:1);
-    const shade=TILE_SHADES[n-1];
-    const d=h('button','door shade-'+shade+(dn?' done':showAllPhotosForTesting&&(TEST_MODE||prev)?' done photo-preview':ok?' open':' lock'));
+    const theme=(dn||photoPreview)?nm.flipCaption||tile.caption:tile.caption;
+    const cell=h('div',size?'cell '+size:'cell');
+    cell.style.gridRowStart=row;
+    cell.style.gridColumnStart=column;
+    const d=h('button','door shade-'+shade+(dn?' done':photoPreview?' done photo-preview':ok?' open':' lock'));
     d.type='button';d.setAttribute('aria-label',
-      'December '+n+': '+(dn?'memory unlocked':showAllPhotosForTesting&&(TEST_MODE||prev)?'photo preview, puzzle not yet solved':ok?(nm.title||NAMES[nm.t])+' puzzle':'locked'));
-    if(dn||showAllPhotosForTesting&&(TEST_MODE||prev))addMemoryFace(d,n,nm,!dn);
+      'December '+n+': '+(dn?'memory unlocked':photoPreview?'photo preview, puzzle not yet solved':ok?(nm.publicTitle||nm.title||NAMES[nm.t])+' puzzle':'locked'));
+    if(dn||photoPreview)addMemoryFace(d,n,nm,tile);
     else{
-      d.append(h('span','date',String(n).padStart(2,'0')),
-               festiveArt(TILE_ART[n-1]));
-      if(TILE_WORDS[n])d.append(h('span','tile-word',TILE_WORDS[n]));
+      addDateFace(d,n,tile.art,theme);
       if(ok)d.append(h('span','open-dot'));
     }
+    printTiles.push({day:n,size,theme,artwork:tileArtSvg(tile.art),
+      photo:(dn||photoPreview)&&nm.photo?new URL(nm.photo,document.baseURI).href:null,photoPosition:nm.photoPos,photoCrop:nm.tileCrop});
     d.onclick=()=>{
       if(d.classList.contains('flip-tile')&&window.matchMedia('(hover: none)').matches&&!d.classList.contains('flipped')){
-        d.classList.add('flipped');return; // first tap reveals date, second tap opens the day
+        calendarCue('gallery');d.classList.add('flipped');return; // first tap reveals date, second tap opens the day
       }
-      if(!ok){msg.textContent='Patience! Day '+n+' opens on December '+n+'.';shake(msg);return}
+      if(!ok){calendarCue('nudge');msg.textContent='Patience! Day '+n+' opens on December '+n+'.';shake(msg);return}
+      calendarCue('date');
       d.classList.add('pop');setTimeout(()=>show(n),310);
     };
     cell.append(d);doors.append(cell);
   }
-  app.append(doors);mountGalleryButton(app,F,solved,showAllPhotosForTesting&&(TEST_MODE||prev));
+  app.append(doors);mountGalleryButton(app,F,solved,photoPreview,slug);
+  pdfButton.onclick=async()=>{
+    pdfButton.disabled=true;pdfButton.textContent='Preparing gallery…';pdfStatus.textContent='';
+    try{
+      const board=doors.getBoundingClientRect();
+      const tiles=printTiles.map((tile,index)=>{
+        const cell=doors.children[index];
+        const rect=cell.getBoundingClientRect(),style=getComputedStyle(cell.firstElementChild);
+        const bounds={x:rect.left-board.left,y:rect.top-board.top,width:rect.width,height:rect.height};
+        return {...tile,bounds,color:style.getPropertyValue('--tile').trim(),ink:style.getPropertyValue('--ink').trim()};
+      });
+      const {downloadCalendarPdf}=await import('./calendar-pdf.js');
+      await downloadCalendarPdf({name:F.name,slug,year:YEAR,tiles,board});
+    }catch{
+      pdfStatus.textContent='The PDF couldn’t be prepared. Please try again.';
+    }finally{
+      pdfButton.disabled=false;pdfButton.textContent='Download gallery';
+    }
+  };
   const progress=h('div','progress-track'),fill=h('div','progress-fill');
   fill.style.width=(completed/24*100)+'%';progress.append(fill);app.append(progress);
-  app.append(h('p','board-note','Solve to reveal a photo. Hover or tap to see the original date and puzzle answer when applicable. ♡'),msg);
-  if(TEST_MODE||prev)msg.textContent='Preview mode: all days are unlocked for testing.';
+  app.append(msg);
+  if(testing)msg.textContent='Preview mode: all days are unlocked for testing.';
   function show(n){
+    disposePuzzle?.();disposePuzzle=null;
     document.onkeydown=null;
-    const d=dayData(F,n),box=h('div','card'),back=h('button','back','‹ Back to calendar');
+    const d=dayData(F,n),box=h('div','card personal-puzzle'),back=h('button','back','‹ Back to calendar');
+    if(F.persistPuzzles)d.progress=puzzleProgress(progressSlug,n);
+    const personalized=Boolean(d.pints);
+    const alreadySolved=load(sk).includes(n);
+    let finishing=false;
     const returnToCalendar=()=>{
       render();
       app.querySelectorAll('.door')[n-1]?.focus();
     };
     back.onclick=returnToCalendar;app.textContent='';
-    const hero=h('div','hero puzzle-hero');
-    hero.append(h('p','eyebrow','DECEMBER '+String(n).padStart(2,'0')),
-                h('h1','puzzle-title',d.title||NAMES[d.t]));
+    const hero=h('div','hero puzzle-hero personal-heading');
+    const date=h('time','eyebrow','DECEMBER '+String(n).padStart(2,'0'));
+    date.dateTime=YEAR+'-12-'+String(n).padStart(2,'0');
+    hero.append(date,h('h1','puzzle-title',d.publicTitle||d.title||NAMES[d.t]));
+    if(personalized){
+      hero.append(h('p','personal-format',NAMES[d.t]),pintMeter(d.pints,F.pintStyle));
+    }
+    if(d.theme)box.dataset.theme=d.theme;
+    let stopTimer=()=>{};
+    if(!alreadySolved){
+      d.scoring=startCompetitionSession({element:box,friend:slug,day:n,type:d.t,testing});
+      const timer=h('details','puzzle-timer'),clock=h('time',null,'0:00');
+      timer.append(h('summary',null,'Active timer'),clock);
+      hero.append(timer);
+      let clockInterval;
+      const tick=()=>{
+        const seconds=Math.floor(d.scoring.elapsedMs()/1000);
+        clock.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+      };
+      timer.ontoggle=()=>{
+        clearInterval(clockInterval);
+        if(timer.open&&timer.isConnected){tick();clockInterval=setInterval(tick,1000);}
+      };
+      stopTimer=()=>{clearInterval(clockInterval);timer.ontoggle=null;tick();};
+      disposePuzzle=()=>{d.scoring.close();stopTimer();};
+    }
     app.append(back,hero,h('div','cane'));
-    const reward=()=>{
-      document.onkeydown=null;box.textContent='';box.className='card win';
-      box.append(h('h2',null,n===24?'Your present has arrived!':'A memory, unlocked!'));
-      box.append(h('p','sub','This little moment is now part of your calendar.'));
+    const reward=(details)=>{
+      document.onkeydown=null;box.textContent='';box.classList.add('win');
+      box.append(h('h2',null,'A memory, unlocked!'));
+      box.append(h('p','sub',details?.message||d.success||'This little moment is now part of your calendar.'));
+      if(d.artistReward||d.artist)box.append(h('p','personal-song-credit',d.artistReward||d.answer+' · '+d.artist));
+      if(d.rewardAnswer||['worldle','cryptogram','globle'].includes(d.t)){
+        const keepsake=h('div','personal-keepsake');
+        if(d.theme)keepsake.dataset.theme=d.theme;
+        keepsake.append(h('i'),h('strong',null,d.answerLabel||d.answer),h('i'));box.append(keepsake);
+      }
       const pol=h('div','pol');
       if(d.photo){
         const im=h('img');im.src=d.photo;im.alt='Photo memory for December '+n;
         if(d.photoPos)im.style.objectPosition=d.photoPos;
         im.onerror=()=>{im.replaceWith(h('div','ph','Your photo goes here ♡'))};
         pol.append(im);
-      }else pol.append(h('div','ph','Your photo goes here ♡'));
+      }else pol.append(h('div','ph',d.photoPending?'A photo belongs here. Coming soon ♡':'Your photo goes here ♡'));
       if(d.cap)pol.append(h('p',null,d.cap));box.append(pol);
-      if(n===24)addChristmasFinale(box,F);
+      if(details?.result)box.append(details.result);
+      if(d.explanations){
+        const review=h('details','personal-review');
+        review.append(h('summary',null,'Review the cryptic clues'));
+        for(const [answer,explanation] of Object.entries(d.explanations)){
+          review.append(h('p',null,d.clues[answer]+' · '+explanation));
+        }
+        box.append(review);
+      }
+      if(d.reference){
+        const recording=h('a','personal-recording','Listen to the official recording');
+        recording.href=d.reference;recording.target='_blank';recording.rel='noopener noreferrer';box.append(recording);
+      }
+      if(d.spotifyTrack)box.append(songPlayer(d.spotifyTrack,{expanded:true,testing}));
+      if(personalized&&new Set(load(sk).filter(day=>Number.isInteger(day)&&day>=1&&day<=24)).size===24){
+        box.append(h('p','personal-milestone','All 24 December memories are yours, '+F.name+'!'));
+      }
+      if(d.celebration)box.append(h('p','quest-roll',d.celebration));
+      if(testing)addAuthorTools();
       const goBack=h('button','btn continue','See it on your calendar →');
       goBack.onclick=returnToCalendar;box.append(goBack);
     };
-    const fin=()=>{const s=load(sk);if(!s.includes(n))save(sk,[...s,n]);cinematicReveal(d,n,()=>{reward();if(!reducedMotion())confetti()})};
-    if(load(sk).includes(n))reward();else {
-      if(!P[d.t]){box.append(h('p','msg','Puzzle type not found: '+d.t));}
-      else {P[d.t](box,d,fin);attachHints(box,d);animatePuzzleBoard(box);}
-      if(TEST_MODE||prev){const test=h('button','btn ghost test-solve','✓ Solve this day (testing only)');test.onclick=fin;box.append(test)}
+    const fin=details=>{
+      if(finishing)return;
+      finishing=true;
+      const score=d.scoring?.complete();
+      stopTimer();
+      const s=load(sk);if(!s.includes(n))save(sk,[...s,n]);
+      if(d.t==='songguess'&&d.spotifyTrack)box.querySelector('.spotify-panel iframe')?.remove();
+      revealMemory(d,n,()=>{
+        if(!box.isConnected)return;
+        reward(details);
+        const heading=box.querySelector('h2');
+        heading.tabIndex=-1;
+        heading.focus();
+      },score);
+    };
+    function addAuthorTools(){
+      const panel=h('details','personal-author'),answer=h('p','hint-line');
+      panel.append(h('summary',null,'Author tools (testing)'));
+      const reveal=h('button','btn ghost','Show answer');
+      reveal.onclick=()=>{answer.textContent=personalAnswer(d);reveal.disabled=true};
+      const reset=h('button','btn ghost','Reset this day');
+      reset.onclick=()=>{
+        disposePuzzle?.();disposePuzzle=null;
+        d.progress?.clear();clearPreviewActivity(slug,n);
+        save(sk,load(sk).filter(day=>day!==n));show(n);
+      };
+      if(d.t==='airdraw')panel.append(reset);
+      else panel.append(reveal,reset,answer);
+      if(d.photo||d.photoPending){
+        const photo=h('details','author-photo');
+        photo.append(h('summary',null,d.photo?'Preview this photo':'Preview photo placeholder'));
+        photo.addEventListener('toggle',()=>{
+          if(!photo.open||photo.childElementCount>1)return;
+          if(!d.photo){photo.append(h('p',null,'December '+n+' has an unassigned photo slot.'));return;}
+          const image=h('img');image.src=d.photo;image.alt='Preview of the December '+n+' photo';
+          if(d.photoPos)image.style.objectPosition=d.photoPos;
+          photo.append(image);
+        });
+        panel.append(photo);
+      }
+      box.append(panel);
+    }
+    if(d.t==='airdraw'){
+      const studio=h('div','personal-game');
+      box.append(studio);
+      const disposeStudio=personalGames.airdraw(studio,d,async drawing=>{
+        await saveDrawing(progressSlug,drawing);
+        if(!box.isConnected)return;
+        d.scoring?.attempt();
+        const score=d.scoring?.complete();
+        const completed=load(sk);
+        if(!completed.includes(n))save(sk,[...completed,n]);
+        returnToCalendar();
+        if(window.parent!==window)parent.postMessage({type:'pint-drawing-complete',drawing,farewell:DRAWING_FAREWELL,score},location.origin);
+        else openMemoryGallery(F,load(sk),false,drawing);
+      });
+      const disposeScoring=disposePuzzle;
+      disposePuzzle=()=>{disposeStudio();disposeScoring?.();};
+      if(load(sk).includes(n))addChristmasFinale(box,d.gift?{...F,present:d.gift}:F);
+      if(testing)addAuthorTools();
+    }else if(load(sk).includes(n))reward();else {
+      const engine=personalGames[d.t];
+      if(!engine){box.append(h('p','msg','Puzzle type not found: '+d.t));}
+      else {
+        const game=h('div','personal-game');
+        box.append(game);
+        engine(game,{...d,testing},fin);attachHints(box,d);animatePuzzleBoard(box);
+      }
+      if(testing){
+        const test=h('button','btn ghost test-solve','✓ Solve this day (testing only)');test.onclick=()=>fin();box.append(test);
+        addAuthorTools();
+      }
     }
     app.append(box);window.scrollTo(0,0);
     const heading=hero.querySelector('h1');
@@ -1129,16 +1109,40 @@ function render(){
   }
 }
 addEventListener('hashchange',render);render();
-if(window.parent!==window){
+if(embedded){
+  addEventListener('message',event=>{
+    const slug=calendarFriend(),message=event.data;
+    if(event.origin!==location.origin||event.source!==parent
+      ||message?.type!=='pint-photo-layout'||message.friend!==slug||!Object.hasOwn(FRIENDS,slug)||!Array.isArray(message.layout?.order))return;
+    photoLayouts[slug]=message.layout;
+    if($('.doors'))render();
+  });
+  document.addEventListener('click',event=>{
+    const target=event.target.closest?.('button, a[href], summary, input[type="checkbox"]');
+    if(target&&!target.matches('.door,.finale-gift'))calendarCue(target.dataset.adventCue||'tap');
+  },true);
   const report=()=>{
     const h=Math.ceil(document.querySelector('#app').getBoundingClientRect().bottom+window.scrollY);
     parent.postMessage({type:'pint-resize',height:h},location.origin);
-    parent.postMessage({type:'pint-progress'},location.origin);
+    const spotifyOpen=Boolean(document.querySelector('.spotify-panel iframe')?.getClientRects().length);
+    const photoPreview=testing&&showAllPhotosForTesting;
+    const slug=calendarFriend();
+    const completed=load((testing?'adv-preview:':'adv:')+slug);
+    parent.postMessage({type:'pint-progress',spotifyOpen,photoPreview,completed},location.origin);
+  };
+  const reportDrawing=async()=>{
+    const slug=calendarFriend();
+    if(!load((testing?'adv-preview:':'adv:')+slug).includes(24))return;
+    const drawing=await readDrawing(testing?'preview:'+slug:slug).catch(()=>null);
+    if(drawing&&slug===calendarFriend())parent.postMessage({type:'pint-drawing-saved',drawing,farewell:DRAWING_FAREWELL},location.origin);
   };
   new ResizeObserver(report).observe(document.querySelector('#app'));
   addEventListener('hashchange',()=>setTimeout(report,140));
+  addEventListener('hashchange',reportDrawing);
   addEventListener('storage',report);
+  addEventListener('pint-progress-change',report);
   document.addEventListener('click',()=>setTimeout(report,700));
   setTimeout(report,500);
+  reportDrawing();
 }
 </script></body></html>

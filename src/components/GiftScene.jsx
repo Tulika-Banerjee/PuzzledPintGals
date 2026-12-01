@@ -4,6 +4,7 @@ import {Float,Sparkles} from '@react-three/drei';
 import * as THREE from 'three';
 import CalendarDialog from './CalendarDialog';
 import SceneFallback from './SceneFallback';
+import {playAdventSound} from '../adventAudio';
 function Present({open,onClick,reducedMotion}){
  const lid=useRef();
  useFrame((_,dt)=>{if(!reducedMotion&&lid.current){lid.current.position.y=THREE.MathUtils.damp(lid.current.position.y,open?2.0:.74,3,dt);lid.current.rotation.z=THREE.MathUtils.damp(lid.current.rotation.z,open?.35:0,3,dt)}});
@@ -24,12 +25,13 @@ function Present({open,onClick,reducedMotion}){
 }
 export default function GiftScene({message,onClose,reducedMotion}){
  const[open,setOpen]=useState(false);
+ function unwrap(){if(!open){playAdventSound('gift');setOpen(true)}}
  const returnButton=useRef(null);
  useEffect(()=>{if(open)returnButton.current?.focus();},[open]);
  return <CalendarDialog className="finale" label="Christmas gift reveal" onClose={onClose}>
  <button className="gallery-close" onClick={onClose} aria-label="Close"><span>✕</span></button>
  <div className="gallery-heading"><span className="kicker">december twenty-four</span><h2>A little something for you</h2></div>
- <div className="gift-canvas"><SceneFallback fallback={<div className="gift-fallback" aria-hidden="true">🎁</div>}><Canvas frameloop={reducedMotion?'demand':'always'} camera={{position:[3,2.2,6],fov:38}}><ambientLight intensity={2.1}/><directionalLight position={[4,6,5]} intensity={3}/><pointLight color="#ffe49c" intensity={17} position={[0,2,2]}/><Present open={open} reducedMotion={reducedMotion} onClick={()=>setOpen(true)}/></Canvas></SceneFallback></div>
- {open?<div className="finale-note"><h3>Your Christmas surprise ✨</h3><p>{message}</p><button ref={returnButton} onClick={onClose}>Back to our calendar</button></div>:<button className="gift-action" onClick={()=>setOpen(true)}>Tap to unwrap your gift 🎁</button>}
+ <div className="gift-canvas"><SceneFallback fallback={<div className="gift-fallback" aria-hidden="true">🎁</div>}><Canvas frameloop={reducedMotion?'demand':'always'} camera={{position:[3,2.2,6],fov:38}}><ambientLight intensity={2.1}/><directionalLight position={[4,6,5]} intensity={3}/><pointLight color="#ffe49c" intensity={17} position={[0,2,2]}/><Present open={open} reducedMotion={reducedMotion} onClick={unwrap}/></Canvas></SceneFallback></div>
+ {open?<div className="finale-note"><h3>Your Christmas surprise ✨</h3><p>{message}</p><button ref={returnButton} onClick={onClose}>Back to our calendar</button></div>:<button className="gift-action" data-advent-cue="none" onClick={unwrap}>Tap to unwrap your gift 🎁</button>}
  </CalendarDialog>;
 }

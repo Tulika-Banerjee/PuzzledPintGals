@@ -1,101 +1,409 @@
-import React,{lazy,Suspense,useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
-import {motion} from 'framer-motion';
-import {ArrowUpRight,Gift,Images,Menu,Snowflake,Sparkles} from 'lucide-react';
-import SnowGlobe from './components/SnowGlobe';
-import Aurora from './components/Aurora';
+import React, { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Images } from 'lucide-react';
+import CalendarAudio from './components/CalendarAudio';
+import CalendarPicker from './components/CalendarPicker';
+import DailyGreeting from './components/DailyGreeting';
+import { Entry, StaticAtlanta, WelcomeOverlay } from './components/AtlantaExperience';
+import FloatingMemories from './components/FloatingMemories';
+import SceneFallback from './components/SceneFallback';
+import { getAtlantaLight } from './components/atlanta/atlantaTime';
 import photosManifest from './data/photos.json';
-const MemoryGallery=lazy(()=>import('./components/MemoryGallery'));
-const GiftScene=lazy(()=>import('./components/GiftScene'));
-const BASE=import.meta.env.BASE_URL;
-const FRIENDS=['upasana','savani','ramyani','shreya','priya'];
-const displayName=s=>s[0].toUpperCase()+s.slice(1);
-const readRoute=()=>{
- const hash=location.hash.slice(1).toLowerCase();
- return FRIENDS.includes(hash.replace(/-preview$/,''))?hash:null;
+import { dailyGreetings } from './data/dailyGreetings';
+import { muteMusicForPlayer, playAdventSound } from './adventAudio';
+import { usePlayerAccount } from './competition/usePlayerAccount';
+import './components/pint-scoreboard.css';
+
+const SnowGlobe = lazy(() => import('./components/SnowGlobe'));
+const MemoryGallery = lazy(() => import('./components/MemoryGallery'));
+const GiftScene = lazy(() => import('./components/GiftScene'));
+const Competition = lazy(() => import('./components/Competition'));
+const CalendarPhotoEditor = lazy(() => import('./components/CalendarPhotoEditor'));
+const BASE = import.meta.env.BASE_URL;
+const FRIENDS = Object.keys(dailyGreetings);
+const LIGHTING_MODES = ['Auto', 'Day', 'Night'];
+const showLightingControls = import.meta.env.DEV;
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+const galleryCrops = {
+  // Inside the photograph displayed on the screen in Upasana's Day 13 original.
+  'memories/upasana/day-13.jpg': {
+    left: 46 / 690,
+    top: 67 / 1120,
+    width: 602 / 690,
+    height: 623 / 1120,
+    aspect: 602 / 623,
+  },
 };
-const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
-const subscribeMotion=listener=>{
- motionPreference.addEventListener('change',listener);
- return ()=>motionPreference.removeEventListener('change',listener);
-};
-function readCompleted(slug){try{const n=JSON.parse(localStorage.getItem('adv:'+slug)||'[]');return Array.isArray(n)?n:[]}catch{return []}}
-function FallSnow(){const snow=useMemo(()=>Array.from({length:22},(_,i)=>({id:i,left:(i*47.83)%100,size:11+i%4*4,delay:-((i*2.1)%15),duration:15+i%8*2})),[]);return <div className="snow-layer" aria-hidden="true">{snow.map(f=><span key={f.id} style={{left:f.left+'%',fontSize:f.size,animationDelay:f.delay+'s',animationDuration:f.duration+'s'}}>❄</span>)}</div>}
-function PhotoFloat({src,idx,reducedMotion}){
- const ref=useRef();
- const configs=[[-42,12,-12],[9,-14,8],[59,3,-7],[-16,108,8],[41,107,-6]];
- const [x,y,rotate]=configs[idx];
- const [v,setV]=useState({x:0,y:0});
- return <motion.div ref={ref} className={'hero-photo hero-photo-'+idx} style={{'--x':x+'%','--y':y+'px'}} animate={reducedMotion?{y:0,rotate}:{y:[0,-5,0],rotate:[rotate,rotate+.8,rotate]}} transition={reducedMotion?{duration:0}:{repeat:Infinity,duration:13+idx*2,ease:'easeInOut'}} onPointerMove={e=>{if(reducedMotion||!ref.current||matchMedia('(pointer:coarse)').matches)return;const r=ref.current.getBoundingClientRect();setV({x:(e.clientX-r.left-r.width/2)/18,y:(e.clientY-r.top-r.height/2)/18})}} onPointerLeave={()=>setV({x:0,y:0})}>
-   <div className="hero-photo-frame" style={{transform:reducedMotion?undefined:`perspective(700px) rotateY(${v.x}deg) rotateX(${-v.y}deg)`}}><img src={src} alt="A shared memory" loading="lazy"/></div>
- </motion.div>;
+
+function displayName(slug) {
+  return slug[0].toUpperCase() + slug.slice(1);
 }
-function Home({onChoose,reducedMotion}){
- const [name,setName]=useState('');const [error,setError]=useState('');
- const picks=[8,12,5,21,16].map(d=>photosManifest.upasana[String(d)]).filter(Boolean);
- function submit(e){e.preventDefault();const slug=name.trim().toLowerCase();if(FRIENDS.includes(slug))onChoose(slug);else setError('We couldn’t find that calendar. Try one of the five names below.')}
- return <main className="landing">
-   <div className="topline"><span className="tiny-star">✳</span> a little winter magic for our favorite people <span className="tiny-star">✳</span></div>
-   <div className="home-hero">
-     <div className="home-copy"><div className="eyebrow"><Snowflake size={14}/> the most wonderful time of the year</div>
-       <h1>Puzzled <span>Pint Gals</span></h1><div className="advent-subtitle">ADVENT CALENDAR <span>✦</span> 2026</div>
-       <p>Twenty-four little puzzles. Twenty-four memories. One whole season of us.</p>
-       <form className="name-form" onSubmit={submit}><label htmlFor="friend-input">THIS ONE'S FOR YOU</label>
-         <div className="input-wrap"><input id="friend-input" placeholder="Enter your name" value={name} onChange={e=>{setName(e.target.value);setError('')}} autoComplete="off"/><button type="submit">Open my calendar <ArrowUpRight size={17}/></button></div>
-         {error&&<div className="form-error" role="alert">{error}</div>}
-       </form>
-       <div className="friend-links">{FRIENDS.map(f=><button key={f} onClick={()=>onChoose(f)}>{displayName(f)}</button>)}</div>
-       <div className="fine-note"><span>made with love ♡</span><span>scroll for memories ↓</span></div>
-     </div>
-     <div className="globe-side"><SnowGlobe reducedMotion={reducedMotion}/><div className="globe-caption">a little world made just for us <span>✧</span></div></div>
-   </div>
-   <div className="floating-wall"><div className="floating-label"><Sparkles size={14}/> our moments, sprinkled everywhere</div>{picks.map((p,i)=><PhotoFloat key={i} src={BASE+p} idx={i} reducedMotion={reducedMotion}/>)}</div>
-   <div className="home-footer">Here’s to the people who make every season feel warmer. <span>♡</span></div>
- </main>;
+
+function readRoute() {
+  const slug = location.hash.slice(1).toLowerCase().replace(/-preview$/, '');
+  return FRIENDS.includes(slug) ? slug : null;
 }
-function App(){
- const [route,setRoute]=useState(readRoute);
- const friend=route?.replace(/-preview$/,'');
- const reducedMotion=useSyncExternalStore(subscribeMotion,()=>motionPreference.matches);
- const [completed,setCompleted]=useState(()=>friend?readCompleted(friend):[]);
- const [height,setHeight]=useState(1700);
- const [gallery,setGallery]=useState(false);
- const [finale,setFinale]=useState(false);
- const [mobileNav,setMobileNav]=useState(false);
- const iframe=useRef(null);
- useEffect(()=>{const onHash=()=>setRoute(readRoute());addEventListener('hashchange',onHash);return()=>removeEventListener('hashchange',onHash)},[]);
- useEffect(()=>{setCompleted(friend?readCompleted(friend):[]);setHeight(1700);setGallery(false);setFinale(false);},[route,friend]);
- const scrollHome=()=>window.scrollTo({top:0,behavior:motionPreference.matches?'instant':'smooth'});
- const choose=f=>{location.hash=f;setRoute(f);scrollHome()};
- const home=()=>{location.hash='';setRoute(null);scrollHome()};
- useEffect(()=>{const onMessage=e=>{
-   if(e.origin!==location.origin||e.source!==iframe.current?.contentWindow)return;
-   if(e.data?.type==='pint-resize')setHeight(Math.max(700,Math.min(10000,Number(e.data.height)||1700)));
-   if(e.data?.type==='pint-progress')setCompleted(friend?readCompleted(friend):[]);
-   if(e.data?.type==='pint-scroll')iframe.current.scrollIntoView({block:'start',behavior:'instant'});
-   if(e.data?.type==='pint-home')home();
- };addEventListener('message',onMessage);return()=>removeEventListener('message',onMessage)},[friend]);
- const all=photosManifest[friend]||{};
- const unlocked=Object.entries(all).filter(([day])=>completed.includes(Number(day))).sort((a,b)=>Number(a[0])-Number(b[0])).map(([day,src])=>({day:Number(day),url:BASE+src}));
- const finalUnlocked=completed.includes(24);
- return <div className="app-root"><Aurora reducedMotion={reducedMotion}/>{!reducedMotion&&<FallSnow/>}
-   {friend? <>
-     <header className="app-header"><button className="brand" onClick={home}><span>❄</span> Puzzled Pint Gals</button>
-       <div className="header-right"><div className="progress-chip"><span className="progress-dot"/>{completed.length} / 24 memories</div>
-         <button className="header-pill" onClick={()=>setGallery(true)} disabled={!unlocked.length}><Images size={17}/> Memory gallery</button>
-         <button className="header-pill gift-pill" onClick={()=>setFinale(true)} disabled={!finalUnlocked}><Gift size={17}/> Christmas gift</button>
-         <button className="header-icon" onClick={()=>setMobileNav(v=>!v)} aria-label="Select friend"><Menu size={20}/></button>
-       </div>
-     </header>
-     {mobileNav&&<div className="mobile-nav">{FRIENDS.map(f=><button key={f} onClick={()=>{choose(f);setMobileNav(false)}}>{displayName(f)}</button>)}</div>}
-     <main className="calendar-shell"><div className="calendar-head"><div className="eyebrow">a December made for you <span>✳</span></div><h1>Dear {displayName(friend)}, <em>let's play.</em></h1><p>24 surprises, each with a little piece of our story.</p></div>
-       <div className="embedded-wrapper"><iframe key={route} ref={iframe} src={`${BASE}legacy.html?embed=1#${route}`} title={`${displayName(friend)} Advent puzzles`} style={{height:height+'px'}} allow="autoplay"/></div>
-     </main>
-     <div className="footer">Made with all the love, laughter, and questionable decisions ♡</div>
-   </> : <Home onChoose={choose} reducedMotion={reducedMotion}/>}
-   <Suspense fallback={null}>
-     {gallery&&unlocked.length>0&&<MemoryGallery photos={unlocked} reducedMotion={reducedMotion} onClose={()=>setGallery(false)}/>}
-     {finale&&finalUnlocked&&<GiftScene reducedMotion={reducedMotion} message="Our greatest gift is getting to make memories together. Merry Christmas, darling! ♡" onClose={()=>setFinale(false)}/>}
-   </Suspense>
- </div>;
+
+function subscribeMotion(listener) {
+  motionPreference.addEventListener('change', listener);
+  return () => motionPreference.removeEventListener('change', listener);
 }
-export default App;
+
+function readCompleted(slug, testing = false) {
+  try {
+    const key = (testing ? 'adv-preview:' : 'adv:') + slug;
+    const days = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return Array.isArray(days) ? days : [];
+  } catch {
+    return [];
+  }
+}
+
+function useAtlantaDaylight(mode) {
+  const [auto, setAuto] = useState(() => getAtlantaLight().daylight);
+  useEffect(() => {
+    const refresh = () => setAuto(getAtlantaLight().daylight);
+    const minute = setInterval(refresh, 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(minute);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  return mode === 'Auto' ? auto : Number(mode === 'Day');
+}
+
+export default function App() {
+  const [route, setRoute] = useState(readRoute);
+  const [chapter, setChapter] = useState('globe');
+  const [rendering3D, setRendering3D] = useState(null);
+  const [lighting, setLighting] = useState('Auto');
+  const daylight = useAtlantaDaylight(lighting);
+  const account = usePlayerAccount();
+  const testing = account.admin;
+  const friend = testing || !account.client ? route
+    : account.profile?.player_slug === route ? route : null;
+  const phase = friend ? 'calendar' : route ? 'welcome' : chapter;
+  const reducedMotion = useSyncExternalStore(subscribeMotion, () => motionPreference.matches);
+  const [completed, setCompleted] = useState(() => friend ? readCompleted(friend, testing) : []);
+  const [photoSlots, setPhotoSlots] = useState(null);
+  const [photoLayouts, setPhotoLayouts] = useState(null);
+  const [customization, setCustomization] = useState(null);
+  const [adminNotice, setAdminNotice] = useState('');
+  const [tileEditorRatios, setTileEditorRatios] = useState(null);
+  const [height, setHeight] = useState(1700);
+  const [gallery, setGallery] = useState(false);
+  const [previewPhotos, setPreviewPhotos] = useState(false);
+  const [finale, setFinale] = useState(null);
+  const [drawing, setDrawing] = useState(null);
+  const [drawingImage, setDrawingImage] = useState(null);
+  const [celebrating, setCelebrating] = useState(false);
+  const iframe = useRef(null);
+  const calendarHeading = useRef(null);
+  const calendarSettings = customization?.friend === friend ? customization : null;
+  const photoLayout = calendarSettings?.layout ?? photoLayouts?.[friend];
+
+  useEffect(() => {
+    const onHash = () => setRoute(readRoute());
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  }, []);
+  useEffect(() => {
+    const assigned = account.admin ? route ?? FRIENDS[0] : account.profile?.player_slug;
+    if (phase !== 'welcome' || !FRIENDS.includes(assigned)) return;
+    if (route) history.replaceState(history.state, '', `#${assigned}`);
+    else location.hash = assigned;
+    setRoute(assigned);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [phase, route, account.admin, account.profile?.player_slug]);
+  useEffect(() => {
+    setCompleted(friend ? readCompleted(friend, testing) : []);
+    setHeight(1700);
+    setGallery(false);
+    setPreviewPhotos(false);
+    setFinale(null);
+    setTileEditorRatios(null);
+    setAdminNotice('');
+    setCelebrating(false);
+    muteMusicForPlayer(false);
+    if (friend) calendarHeading.current?.focus({preventScroll:true});
+  }, [route, friend, testing]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(BASE + 'data/calendar-photos.json', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : {})
+      .then(layouts => setPhotoLayouts(layouts ?? {}))
+      .catch(() => { if (!controller.signal.aborted) setPhotoLayouts({}); });
+    return () => controller.abort();
+  }, []);
+  useEffect(() => {
+    if (!friend || !account.client) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    account.client.from('calendar_customizations').select('captions, layout').eq('friend', friend)
+      .abortSignal(signal).maybeSingle().then(({ data, error }) => {
+        if (!signal.aborted) setCustomization({ friend, ...data, failed: Boolean(error) });
+      });
+    return () => controller.abort();
+  }, [account.client, friend, testing]);
+  useEffect(() => {
+    if (photoLayout) iframe.current?.contentWindow?.postMessage({ type: 'pint-photo-layout', friend, layout: photoLayout }, location.origin);
+  }, [friend, photoLayout]);
+  useEffect(() => {
+    if (chapter === 'entering' && (reducedMotion || rendering3D === false)) setChapter('welcome');
+  }, [chapter, reducedMotion, rendering3D]);
+  useEffect(() => {
+    if (!friend || friend === 'upasana') return;
+    const controller = new AbortController();
+    fetch(BASE + `data/${friend}-photos.json`, { signal: controller.signal })
+      .then(response => response.ok ? response.json() : {})
+      .then(photos => setPhotoSlots({ friend, photos }))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [friend]);
+  useEffect(() => {
+    if (!drawing || drawing.friend !== friend) return;
+    const url = URL.createObjectURL(drawing.png);
+    setDrawingImage({ drawing, url });
+    return () => URL.revokeObjectURL(url);
+  }, [drawing, friend]);
+  useEffect(() => {
+    if (!celebrating) return;
+    const timer = setTimeout(() => {
+      setCelebrating(false);
+      setGallery('unlocked');
+    }, celebrating.score ? 2300 : reducedMotion ? 500 : 1750);
+    return () => clearTimeout(timer);
+  }, [celebrating, reducedMotion]);
+
+  function choose(slug) {
+    location.hash = slug;
+    setRoute(slug);
+    window.scrollTo({top:0, behavior:'instant'});
+  }
+
+  function openTileEditor() {
+    const cells = iframe.current?.contentDocument?.querySelectorAll('.doors .cell') ?? [];
+    setTileEditorRatios(Array.from(cells, cell => {
+      const { width, height } = cell.getBoundingClientRect();
+      return height > 0 ? width / height : 1;
+    }));
+  }
+
+  function saveTilePhotos(layout) {
+    setCustomization(current => current?.friend === friend ? { ...current, layout } : current);
+  }
+
+  function saveGalleryCaptions(captions) {
+    setCustomization(current => current?.friend === friend ? { ...current, captions } : current);
+  }
+
+  async function exitTesting() {
+    setAdminNotice('');
+    try {
+      const { error } = await account.client.auth.signOut({ scope: 'local' });
+      if (error) throw error;
+      leaveCalendar('welcome');
+    } catch {
+      setAdminNotice('Couldn’t exit testing mode. Try again.');
+    }
+  }
+
+  function leaveCalendar(destination) {
+    if (location.hash) location.hash = '';
+    setRoute(null);
+    setChapter(destination);
+    window.scrollTo({top:0, behavior:'instant'});
+  }
+
+  useEffect(() => {
+    function buttonSound(event) {
+      const target = event.target.closest?.('button, a[href], summary, input[type="checkbox"]');
+      if (target && !target.closest('.calendar-audio')) playAdventSound(target.dataset.adventCue || 'tap');
+    }
+    function calendarSound(event) {
+      playAdventSound(event.detail);
+    }
+    function songRevealAudio(event) {
+      muteMusicForPlayer(event.detail, 'song-reveal');
+    }
+    document.addEventListener('click', buttonSound, true);
+    window.addEventListener('pint-audio', calendarSound);
+    window.addEventListener('pint-song-reveal', songRevealAudio);
+    return () => {
+      document.removeEventListener('click', buttonSound, true);
+      window.removeEventListener('pint-audio', calendarSound);
+      window.removeEventListener('pint-song-reveal', songRevealAudio);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onMessage = event => {
+      if (event.origin !== location.origin || event.source !== iframe.current?.contentWindow) return;
+      if (event.data?.type === 'pint-calendar-ready' && event.data.friend === friend) {
+        event.source.postMessage({ type: 'pint-calendar-context', friend, testing, layout: photoLayout }, location.origin);
+      }
+      if (event.data?.type === 'pint-resize') setHeight(Math.max(700, Math.min(10000, Number(event.data.height) || 1700)));
+      if (event.data?.type === 'pint-progress') {
+        setCompleted(Array.isArray(event.data.completed) ? event.data.completed : friend ? readCompleted(friend, testing) : []);
+        setPreviewPhotos(Boolean(testing && event.data.photoPreview));
+        muteMusicForPlayer(event.data.spotifyOpen === true);
+      }
+      if (event.data?.type === 'pint-scroll') iframe.current.scrollIntoView({block:'start', behavior:'instant'});
+      if (event.data?.type === 'pint-finale' && friend && typeof event.data.message === 'string') {
+        setFinale({ friend, message: event.data.message });
+      }
+      const newDrawing = event.data?.type === 'pint-drawing-complete';
+      if ((newDrawing || event.data?.type === 'pint-drawing-saved') && friend && event.data.drawing instanceof Blob
+        && event.data.drawing.type === 'image/png' && typeof event.data.farewell === 'string') {
+        const result = { friend, testing, png: event.data.drawing, farewell: event.data.farewell };
+        setDrawing(current => newDrawing || current?.friend !== friend || current.testing !== testing ? result : current);
+        if (newDrawing) {
+          setCompleted(previous => [...new Set([...previous, ...readCompleted(friend, testing), 24])]);
+          setCelebrating({ score: event.data.score });
+          playAdventSound('airdraw');
+        }
+      }
+    };
+    addEventListener('message', onMessage);
+    return () => removeEventListener('message', onMessage);
+  }, [friend, testing, photoLayout]);
+
+  const allPhotos = (photoSlots?.friend === friend ? photoSlots?.photos : photosManifest[friend]) || {};
+  const photoForDay = day => {
+    const sourceDay = photoLayout?.order?.[day - 1] ?? day;
+    const path = allPhotos[sourceDay];
+    return {
+      day,
+      sourceDay,
+      url: typeof path === 'string' && path ? BASE + path : null,
+      crop: galleryCrops[path],
+    };
+  };
+  const unlocked = [...new Set(completed)]
+    .filter(day => Number.isInteger(day) && day >= 1 && day <= 24)
+    .sort((a, b) => a - b)
+    .map(photoForDay);
+  const galleryPhotos = gallery === 'preview' ? Array.from({length:24}, (_, i) => photoForDay(i+1)) : unlocked;
+  const finishedDrawing = drawing && drawing.friend === friend && drawing.testing === testing
+    && drawingImage?.drawing === drawing && completed.includes(24)
+    ? { url: drawingImage.url, farewell: drawing.farewell } : null;
+  const galleryCount = (previewPhotos ? 24 : unlocked.length) + Number(Boolean(finishedDrawing));
+  const galleryTooltip = galleryCount
+    ? `Explore ${galleryCount} ${galleryCount === 1 ? 'memory' : 'memories'} in 3D`
+    : 'Solve a puzzle to unlock the Memory Gallery';
+
+  return (
+    <div className={`app-root atlanta-app ${daylight >= .5 ? 'atlanta-day' : 'atlanta-night'}`} data-phase={phase}>
+      <div className="atlanta-stage">
+        <SceneFallback fallback={<StaticAtlanta phase={phase} onReady={setRendering3D}/>}>
+          <Suspense fallback={null}>
+            <SnowGlobe phase={phase} daylight={daylight} reducedMotion={reducedMotion}
+              onReady={setRendering3D} onArrive={() => setChapter('welcome')}/>
+          </Suspense>
+        </SceneFallback>
+      </div>
+
+      {phase !== 'calendar' && <FloatingMemories photos={photosManifest.upasana} base={BASE} editable={import.meta.env.DEV && phase === 'globe'}/>}
+
+      {showLightingControls && (
+        <div className="atlanta-lighting" role="group" aria-label="Atlanta lighting">
+          {LIGHTING_MODES.map(mode => <button key={mode} type="button" aria-pressed={lighting === mode}
+            onClick={() => setLighting(mode)}>{mode}</button>)}
+        </div>
+      )}
+
+
+      {phase !== 'entering' && <CalendarAudio/>}
+      {(phase === 'globe' || phase === 'entering') && (
+        <Entry phase={phase} ready={rendering3D !== null}
+          onEnter={() => {
+            playAdventSound('flight');
+            setChapter(current => current === 'globe'
+              ? (reducedMotion || !rendering3D ? 'welcome' : 'entering') : current);
+          }}/>
+      )}
+      {phase === 'welcome' && <WelcomeOverlay account={account} friends={FRIENDS} onChoose={choose}/>}
+      {friend && (
+        <div className="atlanta-calendar-content">
+          <main className="calendar-shell calendar-with-pint-board">
+            <div className="calendar-head">
+              <div className="eyebrow">a December made for you <span aria-hidden="true">✳</span></div>
+              <DailyGreeting key={route} friend={friend} testing={testing} headingRef={calendarHeading}/>
+              <p>24 surprises, each with a little piece of our story.</p>
+              {testing && <>
+                <div className="puzzle-test-bar">
+                  <p><strong>Testing mode</strong><span>All 24 dates are open. Test progress stays in this browser.</span></p>
+                  <button type="button" className="puzzle-test-link" onClick={exitTesting}>Exit testing mode</button>
+                </div>
+                <div className="calendar-creator-tools">
+                  <CalendarPicker label="Switch calendar for editing" value={friend}
+                    choices={FRIENDS.map(slug => ({ value: slug, label: displayName(slug) }))} onChange={choose}/>
+                  <button type="button" onClick={() => setGallery('preview')}>Edit gallery captions</button>
+                  <button type="button" onClick={openTileEditor}
+                    disabled={!photoLayouts || !calendarSettings || calendarSettings.failed || !Object.keys(allPhotos).length}>Edit tile photos</button>
+                </div>
+                {calendarSettings?.failed && <p role="status">Shared editor settings couldn’t load. Reopen the calendar to retry.</p>}
+                {adminNotice && <p role="alert">{adminNotice}</p>}
+              </>}
+            </div>
+            <div className="calendar-sidebar">
+              <Suspense fallback={null}><Competition friend={friend} testing={testing} iframe={iframe} account={account}/></Suspense>
+              <div className="calendar-sidebar-actions">
+                <div className="calendar-gallery-control">
+                  <button className="calendar-sidebar-button" type="button" aria-label="Memory gallery"
+                    aria-describedby="calendar-gallery-tooltip"
+                    onClick={() => setGallery(previewPhotos ? 'preview' : 'unlocked')} disabled={!galleryCount}>
+                    <Images size={22} aria-hidden="true"/>
+                  </button>
+                  <span id="calendar-gallery-tooltip" className="calendar-gallery-tooltip" role="tooltip">{galleryTooltip}</span>
+                </div>
+                <button className="calendar-sidebar-button" type="button" aria-label="Back to snow globe" title="Back to snow globe"
+                  onClick={() => leaveCalendar('globe')}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55"
+                    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M6.5 17a8 8 0 1 1 11 0m-11 0h11l2 4h-15zM12 7l-3 4h2l-2.5 3.5h7L13 11h2z"/>
+                    <path d="M7 8h.01M17 8h.01M16.5 12.5h.01M7 12h.01"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div className="embedded-wrapper">
+              <iframe key={`${friend}:${testing}`} ref={iframe} src={`${BASE}legacy.html?embed=1#${friend}`}
+                title={`${displayName(friend)} Advent puzzles`} style={{height:height + 'px'}}
+                allow="autoplay; camera; clipboard-write; encrypted-media; fullscreen; picture-in-picture"/>
+            </div>
+          </main>
+          <div className="footer">Made with all the love, laughter, and questionable decisions ♡</div>
+        </div>
+      )}
+
+      {celebrating && <div className="airdraw-fanfare" role="status">
+        <div className="airdraw-fanfare-card">
+          <span aria-hidden="true">✦</span>
+          <strong>A new memory, made by you!</strong>
+          {celebrating.score && <>
+            <strong>{celebrating.score.points} / 100 points</strong>
+            <progress value={celebrating.score.points} max={100} aria-label="Drawing points"/>
+            <p>Accuracy {celebrating.score.accuracy}/70 · Speed {celebrating.score.speed}/30</p>
+            <p>{celebrating.score.hints} hints · {celebrating.score.mistakes} mistakes · {Math.round(celebrating.score.elapsedMs / 1000)}s active</p>
+            <p>{celebrating.score.testing ? 'Testing score' : 'Local score estimate'}</p>
+          </>}
+          <p>Opening the Memory Gallery…</p>
+          {Array.from({length:12}, (_, i) => <i key={i} aria-hidden="true"
+            style={{ '--spark-angle': `${i * 30}deg`, '--spark-delay': `${i * 22}ms` }}/>)}
+        </div>
+      </div>}
+      <Suspense fallback={null}>
+        {testing && tileEditorRatios && <CalendarPhotoEditor key={friend} friend={friend} client={account.client}
+          layout={photoLayout} photos={allPhotos} ratios={tileEditorRatios} onSave={saveTilePhotos}
+          onClose={() => setTileEditorRatios(null)}/>}
+        {gallery && galleryPhotos.length > 0 && <MemoryGallery key={friend} friend={friend}
+          editable={testing && Boolean(calendarSettings) && !calendarSettings.failed} client={account.client}
+          customCaptions={calendarSettings?.captions} onSaveCaptions={saveGalleryCaptions}
+          photos={galleryPhotos} drawing={finishedDrawing} reducedMotion={reducedMotion} onClose={() => setGallery(false)}/>}
+        {finale && finale.friend === friend && <GiftScene reducedMotion={reducedMotion}
+          message={finale.message} onClose={() => setFinale(null)}/>}
+      </Suspense>
+    </div>
+  );
+}

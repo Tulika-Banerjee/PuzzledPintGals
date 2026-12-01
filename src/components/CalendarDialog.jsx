@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react';
 
-export default function CalendarDialog({ label, className = '', onClose, children }) {
+export default function CalendarDialog({ label, className = '', onClose, onKeyDown, children }) {
   const ref = useRef(null);
 
   useLayoutEffect(() => {
@@ -19,6 +19,7 @@ export default function CalendarDialog({ label, className = '', onClose, childre
       ref={ref}
       className={`gallery-overlay ${className}`}
       aria-label={label}
+      onKeyDown={onKeyDown}
       onCancel={event => {
         event.preventDefault();
         onClose();
