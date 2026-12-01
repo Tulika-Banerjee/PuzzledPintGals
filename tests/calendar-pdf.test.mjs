@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { selectCalendarPhotos, wrapJpegInPdf } from '../public/calendar-pdf.js';
+import { calendarPdfChoices, selectCalendarPhotos, wrapJpegInPdf } from '../public/calendar-pdf.js';
 
 test('the PDF spreads photo faces over the available days and keeps illustrated faces in a full calendar', () => {
   const days = Array.from({ length: 24 }, (_, i) => ({ day: i + 1, photo: 'assigned.jpg' }));
@@ -23,4 +23,18 @@ test('PDF offsets stay valid after embedding the binary photo page', async () =>
     const start = Number(offset.slice(0, 10));
     assert.equal(bytes.slice(start, start + 7), `${index + 1} 0 obj`);
   });
+});
+
+test('PDF choices honor the creator’s layout and only print photos available to the player', () => {
+  const tiles = [{ day: 1, photo: 'day-01.jpg' }, { day: 2 }, { day: 3, photo: 'day-03.jpg' }];
+  const preferences = {
+    1: { photo: false, caption: false, theme: false },
+    2: { photo: true, caption: true, theme: false },
+    3: { photo: true, caption: true, theme: true },
+  };
+  assert.deepEqual(calendarPdfChoices(tiles, preferences), {
+    ...preferences,
+    2: { ...preferences[2], photo: false },
+  });
+  assert.equal(calendarPdfChoices(tiles)[1].photo, true);
 });

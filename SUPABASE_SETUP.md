@@ -79,6 +79,27 @@ Paste the admin passcode in **Your calendar code**. Testing mode opens all 24 da
 
 In the GitHub repository’s **Settings → Secrets and variables → Actions → Variables**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` with the two public values. The Pages build reads them from repository variables and preserves `/PuzzledPintGals/`. When these values are absent, the calendar keeps its original name entry for disconnected previews. Bundled photos and puzzle files on GitHub Pages are public assets.
 
+## Set up reusable calendar passphrases
+
+1. In the Supabase project, open **Edge Functions → Deploy a new function → Via Editor**. Name it `calendar-passphrase`, replace the editor contents with [`index.ts`](supabase/functions/calendar-passphrase/index.ts), and deploy it. In the function’s settings, turn off the built-in **Verify JWT** setting so a signed-out visitor can enter a passphrase. The function signs the player in through Supabase Auth. [Deploy from the Dashboard](https://supabase.com/docs/guides/functions/quickstart-dashboard) · [Function authentication](https://supabase.com/docs/guides/functions/auth-headers)
+2. Choose a different private phrase for each friend. Each phrase must have at least 12 characters, fit within 72 UTF-8 bytes, and have no spaces at either end. Run this block from the project folder, replacing `priya` with the friend’s slug each time.
+
+   ```zsh
+   (
+     printf 'Supabase secret key: '
+     IFS= read -rs SUPABASE_SECRET_KEY
+     printf '\nPrivate player phrase: '
+     IFS= read -rs CALENDAR_PLAYER_PASSPHRASE
+     printf '\n'
+     SUPABASE_SECRET_KEY="$SUPABASE_SECRET_KEY" \
+     CALENDAR_PLAYER_PASSPHRASE="$CALENDAR_PLAYER_PASSPHRASE" \
+       node --env-file=.env.local scripts/set-player-passphrase.mjs priya
+   )
+   ```
+
+3. Text that friend the complete code, which consists of her lowercase name, a hyphen, and the private phrase you entered. For Priya, it starts with `priya-`. She pastes the whole code into **Your calendar code**. The private phrase is case-sensitive and can be reused after sign-out. Run the same script with a new phrase to change it. The original one-time calendar codes still work.
+4. Test the passphrase on the local site in a signed-out browser, then push `main` to deploy the site changes.
+
 ## Scoring and retries
 
 The browser records time from the first meaningful puzzle interaction and pauses on puzzle exit or when the tab is hidden. Progress checkpoints preserve accumulated time. Hints cost 8 points and qualifying wrong submissions cost 4. Accepted exploratory guesses use their format’s efficiency rule instead of a separate mistake penalty. `public/puzzles/competition-scoring.js` describes all 24 formats and their benchmarks. Successful totals combine up to 70 accuracy and 30 speed points. First credits and restored clues are free unless a player explicitly requests an additional clue.

@@ -1,21 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { CAPTIONS_FILE, MAX_CAPTION_LENGTH } from '../data/memoryCaptions';
+import { MAX_CAPTION_LENGTH } from '../data/memoryCaptions';
 import CalendarDialog from './CalendarDialog';
 import MemoryTunnel from './MemoryTunnel';
 import SceneFallback from './SceneFallback';
 import './memory-tunnel.css';
 
-const BASE = import.meta.env.BASE_URL;
 const GALLERY_FAREWELL = "It's been great making these memories together, here's to many more!!";
-
-function readOverrides(key) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key));
-    if (saved && typeof saved === 'object' && !Array.isArray(saved)) return saved;
-  } catch {}
-  return {};
-}
 
 function FlatPhoto({ photo }) {
   const { crop } = photo;
@@ -37,23 +28,21 @@ function FlatPhoto({ photo }) {
   </div>;
 }
 
-export default function MemoryGallery({ photos, drawing, friend, editable, client, customCaptions, onSaveCaptions, onClose, reducedMotion }) {
+export default function MemoryGallery({ photos, drawing, friend, editable, client, savedCaptions, onSaveCaptions, initialDay, onClose, reducedMotion }) {
+  const initialIndex = Math.max(0, photos.findIndex(photo => photo.day === initialDay));
   const scrollRef = useRef(null);
-  const drive = useRef({ position: 0, x: 0, y: 0, wake: null });
+  const didSetInitialScroll = useRef(false);
+  const drive = useRef({ position: initialIndex, x: 0, y: 0, wake: null });
   const editButton = useRef(null);
   const captionInput = useRef(null);
-  const storageKey = `pint:memory-captions:${friend}`;
-  const [index, setIndex] = useState(0);
-  const [shared, setShared] = useState(null);
-  const [overrides] = useState(() => readOverrides(storageKey));
+  const [index, setIndex] = useState(initialIndex);
   const [drafts, setDrafts] = useState(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const editing = drafts !== null;
-  const saved = { ...shared, ...overrides, ...customCaptions };
   const galleryPhotos = photos.map(photo => ({
     ...photo,
-    caption: drafts?.[photo.sourceDay ?? photo.day] ?? saved[photo.sourceDay ?? photo.day] ?? 'A little moment to keep',
+    caption: drafts?.[photo.sourceDay ?? photo.day] ?? savedCaptions?.[photo.sourceDay ?? photo.day] ?? 'A little moment to keep',
   }));
   if (drawing) galleryPhotos.push({ id: 'drawing', url: drawing.url, caption: 'A memory in your own hand' });
   const closingNote = drawing?.farewell ?? GALLERY_FAREWELL;
@@ -63,14 +52,12 @@ export default function MemoryGallery({ photos, drawing, friend, editable, clien
   const previewFarewell = photo.day === 24 || photo.id === 'drawing';
   const canEditPhoto = Boolean(photo.day && photo.url);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(BASE + CAPTIONS_FILE, { signal: controller.signal, cache: 'no-store' })
-      .then(response => response.ok ? response.json() : {})
-      .then(config => setShared(config?.[friend] ?? {}))
-      .catch(() => { if (!controller.signal.aborted) setShared({}); });
-    return () => controller.abort();
-  }, [friend]);
+  useLayoutEffect(() => {
+    if (didSetInitialScroll.current) return;
+    didSetInitialScroll.current = true;
+    const scroll = scrollRef.current;
+    if (last && initialIndex) scroll.scrollTop = initialIndex / last * (scroll.scrollHeight - scroll.clientHeight);
+  }, [initialIndex, last]);
 
   useEffect(() => {
     if (editing) captionInput.current?.focus();
@@ -100,7 +87,7 @@ export default function MemoryGallery({ photos, drawing, friend, editable, clien
   }
 
   function downloadCaptions() {
-    const data = JSON.stringify({ [friend]: saved }, null, 2) + '\n';
+    const data = JSON.stringify({ [friend]: savedCaptions }, null, 2) + '\n';
     const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
@@ -177,7 +164,7 @@ export default function MemoryGallery({ photos, drawing, friend, editable, clien
         <div className="gallery-photo-status" aria-live="polite" aria-atomic="true">
           <span>{photo.farewell ? 'The final note' : photo.day ? `December ${photo.day}` : 'Your Christmas drawing'}</span>
           {photo.farewell ? <span className="gallery-caption-accessible">{photo.farewell}</span> : <>
-            <span>{index + 1} / {photos.length + Number(Boolean(drawing))}</span>
+            {photo.day && <span>{index + 1}/24</span>}
             {photo.url ? <span className="gallery-caption-accessible">{photo.caption}</span> : <span>Photo coming soon</span>}
           </>}
         </div>
@@ -198,11 +185,11 @@ export default function MemoryGallery({ photos, drawing, friend, editable, clien
             <button type="button" onClick={stopEditing} disabled={saving}>Cancel</button>
           </div>
         </form> : <div className="gallery-caption-actions">
-          <button ref={editButton} type="button" disabled={shared === null || !canEditPhoto} onClick={() => {
+          <button ref={editButton} type="button" disabled={savedCaptions === null || !canEditPhoto} onClick={() => {
             setNotice('');
             setDrafts({});
           }}>Edit captions</button>
-          <button type="button" onClick={downloadCaptions} disabled={shared === null}>Download captions</button>
+          <button type="button" onClick={downloadCaptions} disabled={savedCaptions === null}>Download captions</button>
         </div>}
         {notice && <p role="status">{notice}</p>}
       </div>}

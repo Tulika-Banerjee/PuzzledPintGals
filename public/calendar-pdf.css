@@ -1,0 +1,109 @@
+.calendar-pdf-dialog {
+  width: min(720px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #d6c5ad;
+  border-radius: 18px;
+  background: #fff9ed;
+  color: #324f44;
+  box-shadow: 0 20px 80px #2b242971;
+}
+.calendar-pdf-dialog::backdrop { background: #172337b5; }
+.calendar-pdf-form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(100dvh - 30px);
+}
+.calendar-pdf-form header, .calendar-pdf-form footer { padding: 14px clamp(13px, 3vw, 23px); }
+.calendar-pdf-form header h2 {
+  margin: 0 0 6px;
+  font: 600 clamp(22px, 5vw, 32px)/1.15 Fraunces, Georgia, serif;
+}
+.calendar-pdf-form p { margin: 0; font-size: 13px; }
+.calendar-pdf-days {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 clamp(13px, 3vw, 23px) 10px;
+}
+.calendar-pdf-days fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid #ddd3bf;
+  border-radius: 10px;
+  background: #fffdf7;
+}
+.calendar-pdf-days legend { padding: 0 4px; font-weight: 700; }
+.calendar-pdf-day { display: grid; gap: 10px; }
+.calendar-pdf-card { position: relative; }
+.calendar-pdf-flip {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.42;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  perspective: 620px;
+}
+.calendar-pdf-flip:disabled { opacity: 1; }
+.calendar-pdf-swivel {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform .5s cubic-bezier(.24, .72, .25, 1);
+}
+.calendar-pdf-flip[data-face="photo"] .calendar-pdf-swivel { transform: rotateY(180deg); }
+.calendar-pdf-face {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: inherit;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.calendar-pdf-swivel, .calendar-pdf-face { border-radius: 8px; }
+.calendar-pdf-illustrated { background: #e6ece1; }
+.calendar-pdf-illustrated strong { position: absolute; top: 8px; left: 9px; font: 800 clamp(20px, 4vw, 30px)/1 'DM Sans', sans-serif; }
+.calendar-pdf-illustrated img { position: absolute; right: 10%; bottom: 3%; width: 72%; height: 90%; object-fit: contain; object-position: right bottom; }
+.calendar-pdf-photo { transform: rotateY(180deg); }
+.calendar-pdf-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.calendar-pdf-keep {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #688273;
+  border-radius: 50%;
+  color: #2e5947;
+  background: #fffbef;
+  font: 700 20px/1 'DM Sans', sans-serif;
+  box-shadow: 0 2px 7px #18252338;
+}
+.calendar-pdf-keep[aria-pressed="true"] { color: #fffbef; background: #3e6553; }
+.calendar-pdf-flip:focus-visible, .calendar-pdf-keep:focus-visible { outline: 2px solid #9b564e; outline-offset: 2px; }
+.calendar-pdf-choices { display: grid; gap: 6px; }
+.calendar-pdf-choices label { display: grid; grid-template-columns: auto 1fr; gap: 2px 6px; font-size: 13px; cursor: pointer; }
+.calendar-pdf-choices input { margin: 2px 0 0; align-self: start; accent-color: #4f7763; }
+.calendar-pdf-choices label:has(input:disabled) { color: #63685f; cursor: default; }
+.calendar-pdf-choices small { grid-column: 2; color: #705348; white-space: pre-line; overflow-wrap: anywhere; }
+.calendar-pdf-form footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 9px; border-top: 1px solid #e7ddcc; }
+.calendar-pdf-form footer p { margin-right: auto; }
+.calendar-pdf-form footer button { min-height: 42px; padding: 7px 13px; border: 1px solid #b4c3b1; border-radius: 999px; background: #fffcf6; color: #344e43; font-weight: 700; }
+.calendar-pdf-form footer .calendar-pdf-save { background: #3e6553; color: #fffaf1; }
+@media (max-width: 560px) {
+  .calendar-pdf-days { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-pdf-swivel { transition: none; }
+}

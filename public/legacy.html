@@ -422,10 +422,12 @@ import { clearPreviewActivity, startCompetitionSession } from './puzzles/competi
    Types: wordle{word} connections{groups:[{name,words:[4]}]} crossword{grid,clues} semantle{ranked:[secret,...closest first]}
           scramble{answer,clue} riddle{q,a} hints{hints:[],answer}.  Optional title:'...' renames the puzzle. */
 const YEAR=2026;
+const embedded=new URLSearchParams(location.search).has('embed')&&window.parent!==window;
 const photoSlots = slug => fetch('./data/'+slug+'-photos.json').then(response => response.ok ? response.json() : {}).catch(() => ({}));
-const [ramyaniPhotos,priyaPhotos,savaniPhotos,shreyaPhotos,photoLayouts] = await Promise.all([
+const [ramyaniPhotos,priyaPhotos,savaniPhotos,shreyaPhotos,photoLayouts,standaloneCaptions] = await Promise.all([
   ...['ramyani','priya','savani','shreya'].map(photoSlots),
   fetch('./data/calendar-photos.json').then(response=>response.ok?response.json():{}).catch(()=>({})),
+  embedded?{}:fetch('./data/memory-captions.json').then(response=>response.ok?response.json():{}).catch(()=>({})),
 ]);
 const FRIENDS={
   upasana:{name:'Upasana',present:'Your present: (describe it here)',photos:{
@@ -459,7 +461,6 @@ const FRIENDS={
   shreya:{name:'Shreya',photos:shreyaPhotos,days:shreyaDays,persistPuzzles:true,pintStyle:'sparkling'},
   priya:{name:'Priya',photos:priyaPhotos,days:priyaDays,persistPuzzles:true}
 };
-const embedded=new URLSearchParams(location.search).has('embed')&&window.parent!==window;
 const calendarContext=embedded?await new Promise(resolve=>{
   const friend=location.hash.slice(1);
   const announce=()=>parent.postMessage({type:'pint-calendar-ready',friend},location.origin);
@@ -476,6 +477,8 @@ const calendarContext=embedded?await new Promise(resolve=>{
 }):null;
 const testing=calendarContext?.testing===true;
 const calendarFriend=()=>calendarContext?.friend??location.hash.slice(1);
+let sharedCaptions=calendarContext?.captions;
+let pdfOptions=calendarContext?.pdfOptions,pdfSettingsStatus=calendarContext?.pdfStatus??'ready';
 if(calendarContext?.layout&&Object.hasOwn(FRIENDS,calendarContext.friend))photoLayouts[calendarContext.friend]=calendarContext.layout;
 const NAMES={wordle:'Wordle',connections:'Connections',crossword:'Mini Crossword',semantle:'Semantle',scramble:'Word Scramble',airdraw:'Drawing finale',hints:'Who Am I?'};
 /* ===== helpers ===== */
@@ -490,6 +493,16 @@ const save=(k,v)=>{
   try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}
   window.dispatchEvent(new Event('pint-progress-change'));
 };
+function mergeSyncedProgress(slug,days){
+  if(testing||!Object.hasOwn(FRIENDS,slug)||!Array.isArray(days))return false;
+  const key='adv:'+slug,stored=load(key),completed=Array.isArray(stored)?stored:[];
+  const merged=new Set(completed);
+  const priorSize=merged.size;
+  for(const day of days)if(Number.isInteger(day)&&day>=1&&day<=24)merged.add(day);
+  if(merged.size===priorSize)return false;
+  save(key,[...merged]);
+  return true;
+}
 function confetti(){const c=['#c8102e','#0b6e4f','#f2b705','#ffffff','#e45a6b'];
   for(let i=0;i<70;i++){const s=h('i','cf');s.style.cssText='left:'+(50+(Math.random()-.5)*20)+'%;background:'+c[i%5]+';--x:'+((Math.random()-.5)*620)+'px;--r:'+(Math.random()*720)+'deg;animation-delay:'+Math.random()*.2+'s';document.body.append(s);setTimeout(()=>s.remove(),2300)}}
 /* decor: lights + snow */
@@ -632,7 +645,7 @@ const dayData=(F,n)=>{
   const slug=F.name.toLowerCase(),layout=photoLayouts[slug],source=layout?.order?.[n-1]??n;
   const photoData=source===n?d:F.days[source];
   const tileCrop=layout?.crops?.[source]??(slug==='upasana'&&source===10?{x:.5,y:.5,zoom:1.13}:null);
-  return {...d,t,photo:F.photos?.[source]||photoData?.photo,photoPos:photoData?.photoPos,cap:photoData?.cap,tileCrop,photoPending:F.photoPending};
+  return {...d,t,photo:F.photos?.[source]||photoData?.photo,sourceDay:source,photoPos:photoData?.photoPos,cap:photoData?.cap,tileCrop,photoPending:F.photoPending};
 };
 function adventHero(person){
   const hero=h('div','hero');
@@ -698,12 +711,12 @@ function enableMagneticMemories(root){
  root.addEventListener('pointermove',e=>{for(const card of cards){const r=card.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),distance=Math.hypot(dx,dy),force=Math.max(0,1-distance/220);card.style.setProperty('--mx',(dx*force*.025).toFixed(1)+'px');card.style.setProperty('--my',(dy*force*.025).toFixed(1)+'px');card.style.opacity=String(.72+force*.19)}});
  root.addEventListener('pointerleave',()=>cards.forEach(card=>{card.style.removeProperty('--mx');card.style.removeProperty('--my');card.style.opacity=''}));
 }
-function openMemoryGallery(F,solved,allowPreview,drawing){
+function openMemoryGallery(F,solved,allowPreview,drawing,initialDay){
  const days=allowPreview?Array.from({length:24},(_,i)=>i+1):solved.filter(n=>n>=1&&n<=24).sort((a,b)=>a-b);
  if(!days.length)return;
  const overlay=h('section','gallery-overlay');overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','3D memory gallery');
  const close=h('button','gallery-close','✕ Close');const heading=h('h2',null,'Our little moments'),counter=h('p','gallery-counter'),stage=h('div','gallery-stage'),actions=h('div','gallery-actions');
- let index=0;const cards=days.map(day=>{const d=dayData(F,day),card=h('div','gallery-card');
+ let index=Math.max(0,days.indexOf(initialDay));const cards=days.map(day=>{const d=dayData(F,day),card=h('div','gallery-card');
   if(d.photo){const im=h('img');im.src=d.photo;im.alt='Memory from December '+day;im.loading='lazy';card.append(im)}else card.append(h('div','empty','♡'));
   card.append(h('span','gallery-date','December '+day));stage.append(card);return card});
  const drawingUrl=drawing?URL.createObjectURL(drawing):null;
@@ -716,7 +729,7 @@ function openMemoryGallery(F,solved,allowPreview,drawing){
  }
  const farewell=h('div','gallery-card gallery-final-note',DRAWING_FAREWELL);
  cards.push(farewell);stage.append(farewell);
- const draw=()=>{counter.textContent=(index+1)+' / '+cards.length;cards.forEach((card,i)=>{const offset=i-index,abs=Math.abs(offset);card.style.transform=`translateX(calc(-50% + ${offset*58}%)) rotateY(${Math.max(-1,Math.min(1,offset))*-32}deg) translateZ(${-Math.min(abs,4)*100}px) scale(${Math.max(.65,1-abs*.12)})`;card.style.opacity=abs>2?'0':String(Math.max(.42,1-abs*.24));card.style.zIndex=String(30-abs);card.style.pointerEvents=abs===0?'auto':'none'})};
+ const draw=()=>{counter.textContent=index<days.length?(index+1)+'/24':'';cards.forEach((card,i)=>{const offset=i-index,abs=Math.abs(offset);card.style.transform=`translateX(calc(-50% + ${offset*58}%)) rotateY(${Math.max(-1,Math.min(1,offset))*-32}deg) translateZ(${-Math.min(abs,4)*100}px) scale(${Math.max(.65,1-abs*.12)})`;card.style.opacity=abs>2?'0':String(Math.max(.42,1-abs*.24));card.style.zIndex=String(30-abs);card.style.pointerEvents=abs===0?'auto':'none'})};
  const prev=h('button',null,'← Previous'),next=h('button',null,'Next →');prev.onclick=()=>{index=(index-1+cards.length)%cards.length;draw()};next.onclick=()=>{index=(index+1)%cards.length;draw()};actions.append(prev,next);
  const dismiss=()=>{document.removeEventListener('keydown',keys);if(drawingUrl)URL.revokeObjectURL(drawingUrl);overlay.remove()};
  const keys=e=>{if(e.key==='Escape')dismiss();else if(e.key==='ArrowLeft')prev.click();else if(e.key==='ArrowRight')next.click()};
@@ -829,8 +842,25 @@ function render(){
   const boardHead=h('div','board-head'),boardActions=h('div','board-actions');
   const pdfButton=h('button','calendar-pdf-button','Download gallery');
   const pdfStatus=h('p','calendar-pdf-status');
-  pdfButton.type='button';pdfStatus.setAttribute('role','status');
+  pdfButton.type='button';pdfButton.disabled=pdfSettingsStatus==='loading';pdfStatus.setAttribute('role','status');
   boardActions.append(h('span','board-progress',completed+' / 24 memories'),pdfButton);
+  if(testing){
+    const customize=h('button','calendar-pdf-button calendar-pdf-customize','Customize gallery PDF');
+    customize.type='button';customize.disabled=pdfSettingsStatus==='loading';
+    customize.onclick=async()=>{
+      if(!canUsePdf())return;
+      customize.disabled=true;
+      try{
+        const {editCalendarPdf}=await import('./calendar-pdf-options.js');
+        if(!customize.isConnected)return;
+        editCalendarPdf({host:window.frameElement?.ownerDocument??document,name:F.name,
+          tiles:pdfTiles(true),options:pdfOptions,save:savePdfOptions,
+          restoreFocus:()=>customize.focus({preventScroll:true})});
+      }catch{pdfStatus.textContent='Couldn’t open the PDF editor. Try again.'}
+      finally{customize.disabled=false}
+    };
+    boardActions.append(customize);
+  }
   boardHead.append(h('span','board-heading','YOUR DECEMBER COLLECTION'),boardActions);
   app.append(boardHead,pdfStatus);
   if(Object.values(F.days).some(day=>day.pints)){
@@ -913,8 +943,10 @@ function render(){
       addDateFace(d,n,tile.art,theme);
       if(ok)d.append(h('span','open-dot'));
     }
-    printTiles.push({day:n,size,theme,artwork:tileArtSvg(tile.art),
-      photo:(dn||photoPreview)&&nm.photo?new URL(nm.photo,document.baseURI).href:null,photoPosition:nm.photoPos,photoCrop:nm.tileCrop});
+    const assignedPhoto=nm.photo?new URL(nm.photo,document.baseURI).href:null;
+    printTiles.push({day:n,size,theme,unlockedTheme:nm.flipCaption||tile.caption,artwork:tileArtSvg(tile.art),
+      photo:dn||photoPreview?assignedPhoto:null,assignedPhoto,sourceDay:nm.sourceDay,defaultCaption:nm.cap,
+      photoPosition:nm.photoPos,photoCrop:nm.tileCrop});
     d.onclick=()=>{
       if(d.classList.contains('flip-tile')&&window.matchMedia('(hover: none)').matches&&!d.classList.contains('flipped')){
         calendarCue('gallery');d.classList.add('flipped');return; // first tap reveals date, second tap opens the day
@@ -926,18 +958,47 @@ function render(){
     cell.append(d);doors.append(cell);
   }
   app.append(doors);mountGalleryButton(app,F,solved,photoPreview,slug);
+  function canUsePdf(){
+    if(pdfSettingsStatus==='ready')return true;
+    pdfStatus.textContent='Couldn’t load the gallery settings. Reopen the calendar and try again.';
+    return false;
+  }
+  function pdfTiles(forEditing=false){
+    const captions=sharedCaptions??standaloneCaptions[slug];
+    return printTiles.map((tile,index)=>{
+      const style=getComputedStyle(doors.children[index].firstElementChild);
+      return {...tile,photo:forEditing?tile.assignedPhoto:tile.photo,
+        theme:forEditing?tile.unlockedTheme:tile.theme,caption:captions?.[tile.sourceDay]??tile.defaultCaption,
+        color:style.getPropertyValue('--tile').trim(),ink:style.getPropertyValue('--ink').trim()};
+    });
+  }
+  async function savePdfOptions(options){
+    const requestId=crypto.randomUUID();
+    pdfOptions=await new Promise((resolve,reject)=>{
+      const timeout=setTimeout(()=>{removeEventListener('message',receive);reject(new Error('PDF save timed out'));},12000);
+      function receive(event){
+        const data=event.data;
+        if(event.origin!==location.origin||event.source!==parent||data?.type!=='pint-pdf-options-saved'||data.requestId!==requestId)return;
+        clearTimeout(timeout);removeEventListener('message',receive);
+        if(data.options)resolve(data.options);else reject(new Error('PDF save failed'));
+      }
+      addEventListener('message',receive);
+      parent.postMessage({type:'pint-save-pdf-options',friend:slug,options,requestId},location.origin);
+    });
+  }
   pdfButton.onclick=async()=>{
+    if(!canUsePdf())return;
     pdfButton.disabled=true;pdfButton.textContent='Preparing gallery…';pdfStatus.textContent='';
     try{
       const board=doors.getBoundingClientRect();
-      const tiles=printTiles.map((tile,index)=>{
+      const tiles=pdfTiles().map((tile,index)=>{
         const cell=doors.children[index];
-        const rect=cell.getBoundingClientRect(),style=getComputedStyle(cell.firstElementChild);
+        const rect=cell.getBoundingClientRect();
         const bounds={x:rect.left-board.left,y:rect.top-board.top,width:rect.width,height:rect.height};
-        return {...tile,bounds,color:style.getPropertyValue('--tile').trim(),ink:style.getPropertyValue('--ink').trim()};
+        return {...tile,bounds};
       });
       const {downloadCalendarPdf}=await import('./calendar-pdf.js');
-      await downloadCalendarPdf({name:F.name,slug,year:YEAR,tiles,board});
+      await downloadCalendarPdf({name:F.name,slug,year:YEAR,tiles,board,options:pdfOptions});
     }catch{
       pdfStatus.textContent='The PDF couldn’t be prepared. Please try again.';
     }finally{
@@ -1025,8 +1086,17 @@ function render(){
       }
       if(d.celebration)box.append(h('p','quest-roll',d.celebration));
       if(testing)addAuthorTools();
-      const goBack=h('button','btn continue','See it on your calendar →');
-      goBack.onclick=returnToCalendar;box.append(goBack);
+      const gallery=h('button','btn continue','See it in your gallery →');
+      gallery.onclick=async()=>{
+        const completed=load(sk);
+        returnToCalendar();
+        if(embedded)parent.postMessage({type:'pint-show-memory',day:n,completed},location.origin);
+        else{
+          const drawing=completed.includes(24)?await readDrawing(progressSlug).catch(()=>null):null;
+          openMemoryGallery(F,completed,false,drawing,n);
+        }
+      };
+      box.append(gallery);
     };
     const fin=details=>{
       if(finishing)return;
@@ -1035,7 +1105,8 @@ function render(){
       stopTimer();
       const s=load(sk);if(!s.includes(n))save(sk,[...s,n]);
       if(d.t==='songguess'&&d.spotifyTrack)box.querySelector('.spotify-panel iframe')?.remove();
-      revealMemory(d,n,()=>{
+      const captions=sharedCaptions??standaloneCaptions[slug];
+      revealMemory({...d,memoryCaption:captions?.[d.sourceDay]??d.cap},n,()=>{
         if(!box.isConnected)return;
         reward(details);
         const heading=box.querySelector('h2');
@@ -1108,14 +1179,24 @@ function render(){
     if(window.parent!==window)parent.postMessage({type:'pint-scroll'},location.origin);
   }
 }
+mergeSyncedProgress(calendarFriend(),calendarContext?.syncedDays);
 addEventListener('hashchange',render);render();
 if(embedded){
   addEventListener('message',event=>{
     const slug=calendarFriend(),message=event.data;
-    if(event.origin!==location.origin||event.source!==parent
-      ||message?.type!=='pint-photo-layout'||message.friend!==slug||!Object.hasOwn(FRIENDS,slug)||!Array.isArray(message.layout?.order))return;
-    photoLayouts[slug]=message.layout;
-    if($('.doors'))render();
+    if(event.origin!==location.origin||event.source!==parent||message?.friend!==slug||!Object.hasOwn(FRIENDS,slug))return;
+    if(message.type==='pint-photo-layout'&&Array.isArray(message.layout?.order)){
+      photoLayouts[slug]=message.layout;
+      if($('.doors'))render();
+    }else if(message.type==='pint-memory-captions'){
+      sharedCaptions=message.captions;
+    }else if(message.type==='pint-pdf-options'){
+      pdfOptions=message.options;
+      pdfSettingsStatus=message.status;
+      document.querySelectorAll('.calendar-pdf-button').forEach(button=>{
+        if(button.textContent!=='Preparing gallery…')button.disabled=pdfSettingsStatus==='loading';
+      });
+    }else if(message.type==='pint-synced-progress'&&mergeSyncedProgress(slug,message.days)&&$('.doors'))render();
   });
   document.addEventListener('click',event=>{
     const target=event.target.closest?.('button, a[href], summary, input[type="checkbox"]');
@@ -1139,7 +1220,10 @@ if(embedded){
   new ResizeObserver(report).observe(document.querySelector('#app'));
   addEventListener('hashchange',()=>setTimeout(report,140));
   addEventListener('hashchange',reportDrawing);
-  addEventListener('storage',report);
+  addEventListener('storage',event=>{
+    if(event.key===(testing?'adv-preview:':'adv:')+calendarFriend()&&$('.doors'))render();
+    report();
+  });
   addEventListener('pint-progress-change',report);
   document.addEventListener('click',()=>setTimeout(report,700));
   setTimeout(report,500);

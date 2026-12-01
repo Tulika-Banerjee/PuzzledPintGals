@@ -25,6 +25,7 @@ test('migration enforces identity, bounds, scoring parity, dates, idempotency, p
     await db.exec(await readFile(new URL('../supabase/migrations/202611300001_competition.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/202611300002_calendar_code_admin.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/202611300003_calendar_admin.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/202612010001_calendar_pdf_options.sql', import.meta.url), 'utf8'));
     await db.exec(`create or replace function competition_private.clock() returns timestamptz language sql stable set search_path = '' as $$ select current_setting('pint.test_clock')::timestamptz $$;`);
     const clock = value => db.query("select set_config('pint.test_clock',$1,false)", [value]);
     const identity = async (index, role='authenticated') => {
@@ -97,12 +98,14 @@ test('migration enforces identity, bounds, scoring parity, dates, idempotency, p
     const layout = { order: Array.from({ length: 24 }, (_, index) => 24 - index), crops: { 24: { x: .2, y: .75, zoom: 1.5 } } };
     const caption = (friend, changes) => db.query('select public.save_calendar_captions($1,$2) as captions', [friend, changes]);
     const saveLayout = changes => db.query('select public.save_calendar_layout($1,$2) as layout', ['upasana', changes]);
+    const savePdf = changes => db.query('select public.save_calendar_pdf_options($1,$2) as options', ['upasana', changes]);
     const claim = key => db.query("select set_config('request.jwt.claims',$1,false)", [JSON.stringify({ [key]: { pint_calendar_admin: true } })]);
     await assert.rejects(caption('priya', { 24: 'A new memory' }), { code: '42501' });
     await identity(2);
     await claim('user_metadata');
     await assert.rejects(db.query('select public.get_leaderboard()'), { code: '42501' });
     await assert.rejects(saveLayout(layout), { code: '42501' });
+    await assert.rejects(savePdf({ 1: { photo: true, caption: false, theme: true } }), { code: '42501' });
     await claim('app_metadata');
     assert.deepEqual((await db.query('select public.get_leaderboard() as data')).rows[0].data, summary);
     assert.equal((await db.query('select revision from public.scoreboard_updates')).rows.length, 1);
@@ -116,12 +119,18 @@ test('migration enforces identity, bounds, scoring parity, dates, idempotency, p
     await assert.rejects(saveLayout({ ...layout, order: layout.order.map(() => 1) }), { code: '22023' });
     await assert.rejects(saveLayout({ ...layout, crops: { 24: { x: .2, y: 'left', zoom: 1.5 } } }), { code: '22023' });
     assert.deepEqual((await saveLayout(layout)).rows[0].layout, layout);
+    const pdfOptions = { 1: { photo: true, caption: true, theme: false } };
+    await assert.rejects(savePdf({ 25: pdfOptions[1] }), { code: '22023' });
+    await assert.rejects(savePdf({ 1: { ...pdfOptions[1], caption: 'true' } }), { code: '22023' });
+    assert.deepEqual((await savePdf(pdfOptions)).rows[0].options, pdfOptions);
     await identity(1);
     assert.deepEqual((await db.query('select * from public.calendar_customizations')).rows, []);
     await identity(0);
     const { rows: [customization] } = await db.query('select * from public.calendar_customizations');
     assert.deepEqual(customization.layout, layout);
     assert.deepEqual(customization.captions, { 1: 'The first one', 24: 'A new memory' });
+    assert.deepEqual(customization.pdf_options, pdfOptions);
+    await assert.rejects(savePdf(pdfOptions), { code: '42501' });
     await assert.rejects(db.query("update public.calendar_customizations set layout = '{}'"), { code: '42501' });
     await identity(-1, 'anon');
     await assert.rejects(db.query('select * from public.calendar_customizations'), { code: '42501' });

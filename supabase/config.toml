@@ -1,0 +1,2 @@
+[functions.calendar-passphrase]
+verify_jwt = false

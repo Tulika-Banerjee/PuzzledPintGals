@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Images } from 'lucide-react';
 import CalendarAudio from './components/CalendarAudio';
 import CalendarPicker from './components/CalendarPicker';
@@ -9,6 +9,7 @@ import SceneFallback from './components/SceneFallback';
 import { getAtlantaLight } from './components/atlanta/atlantaTime';
 import photosManifest from './data/photos.json';
 import { dailyGreetings } from './data/dailyGreetings';
+import { CAPTIONS_FILE, readCaptionOverrides } from './data/memoryCaptions';
 import { muteMusicForPlayer, playAdventSound } from './adventAudio';
 import { usePlayerAccount } from './competition/usePlayerAccount';
 import './components/pint-scoreboard.css';
@@ -85,8 +86,10 @@ export default function App() {
   const phase = friend ? 'calendar' : route ? 'welcome' : chapter;
   const reducedMotion = useSyncExternalStore(subscribeMotion, () => motionPreference.matches);
   const [completed, setCompleted] = useState(() => friend ? readCompleted(friend, testing) : []);
+  const [cloudProgress, setCloudProgress] = useState(null);
   const [photoSlots, setPhotoSlots] = useState(null);
   const [photoLayouts, setPhotoLayouts] = useState(null);
+  const [captionFile, setCaptionFile] = useState(null);
   const [customization, setCustomization] = useState(null);
   const [adminNotice, setAdminNotice] = useState('');
   const [tileEditorRatios, setTileEditorRatios] = useState(null);
@@ -101,6 +104,14 @@ export default function App() {
   const calendarHeading = useRef(null);
   const calendarSettings = customization?.friend === friend ? customization : null;
   const photoLayout = calendarSettings?.layout ?? photoLayouts?.[friend];
+  const customCaptions = calendarSettings?.captions;
+  const pdfOptions = calendarSettings?.pdf_options;
+  const pdfStatus = !account.client ? 'ready' : calendarSettings ? (calendarSettings.failed ? 'unavailable' : 'ready') : 'loading';
+  const savedCaptions = useMemo(() => friend && captionFile ? {
+    ...captionFile[friend], ...readCaptionOverrides(friend), ...customCaptions,
+  } : null, [friend, captionFile, customCaptions]);
+  const playerId = !testing && friend && account.profile?.player_slug === friend ? account.profile.id : null;
+  const syncedDays = playerId && cloudProgress?.playerId === playerId ? cloudProgress.days : null;
 
   useEffect(() => {
     const onHash = () => setRoute(readRoute());
@@ -128,18 +139,49 @@ export default function App() {
     if (friend) calendarHeading.current?.focus({preventScroll:true});
   }, [route, friend, testing]);
   useEffect(() => {
+    if (!playerId || !account.client) return;
+    let request;
+    async function restoreProgress() {
+      request?.abort();
+      request = new AbortController();
+      const { signal } = request;
+      const { data, error } = await account.client.from('puzzle_results').select('puzzle_day')
+        .eq('user_id', playerId).abortSignal(signal);
+      if (!signal.aborted && !error && Array.isArray(data)) {
+        setCloudProgress({ playerId, days: data.map(row => row.puzzle_day) });
+      }
+    }
+    restoreProgress();
+    window.addEventListener('online', restoreProgress);
+    window.addEventListener('focus', restoreProgress);
+    return () => {
+      request?.abort();
+      window.removeEventListener('online', restoreProgress);
+      window.removeEventListener('focus', restoreProgress);
+    };
+  }, [account.client, playerId]);
+  useEffect(() => {
+    if (syncedDays?.length) iframe.current?.contentWindow?.postMessage({
+      type: 'pint-synced-progress', friend, days: syncedDays,
+    }, location.origin);
+  }, [friend, syncedDays]);
+  useEffect(() => {
     const controller = new AbortController();
     fetch(BASE + 'data/calendar-photos.json', { signal: controller.signal })
       .then(response => response.ok ? response.json() : {})
       .then(layouts => setPhotoLayouts(layouts ?? {}))
       .catch(() => { if (!controller.signal.aborted) setPhotoLayouts({}); });
+    fetch(BASE + CAPTIONS_FILE, { signal: controller.signal, cache: 'no-store' })
+      .then(response => response.ok ? response.json() : {})
+      .then(captions => setCaptionFile(captions ?? {}))
+      .catch(() => { if (!controller.signal.aborted) setCaptionFile({}); });
     return () => controller.abort();
   }, []);
   useEffect(() => {
     if (!friend || !account.client) return;
     const controller = new AbortController();
     const { signal } = controller;
-    account.client.from('calendar_customizations').select('captions, layout').eq('friend', friend)
+    account.client.from('calendar_customizations').select().eq('friend', friend)
       .abortSignal(signal).maybeSingle().then(({ data, error }) => {
         if (!signal.aborted) setCustomization({ friend, ...data, failed: Boolean(error) });
       });
@@ -148,6 +190,14 @@ export default function App() {
   useEffect(() => {
     if (photoLayout) iframe.current?.contentWindow?.postMessage({ type: 'pint-photo-layout', friend, layout: photoLayout }, location.origin);
   }, [friend, photoLayout]);
+  useEffect(() => {
+    if (savedCaptions) iframe.current?.contentWindow?.postMessage({
+      type: 'pint-memory-captions', friend, captions: savedCaptions,
+    }, location.origin);
+  }, [friend, savedCaptions]);
+  useEffect(() => {
+    iframe.current?.contentWindow?.postMessage({ type: 'pint-pdf-options', friend, options: pdfOptions, status: pdfStatus }, location.origin);
+  }, [friend, pdfStatus, pdfOptions]);
   useEffect(() => {
     if (chapter === 'entering' && (reducedMotion || rendering3D === false)) setChapter('welcome');
   }, [chapter, reducedMotion, rendering3D]);
@@ -240,13 +290,26 @@ export default function App() {
     const onMessage = event => {
       if (event.origin !== location.origin || event.source !== iframe.current?.contentWindow) return;
       if (event.data?.type === 'pint-calendar-ready' && event.data.friend === friend) {
-        event.source.postMessage({ type: 'pint-calendar-context', friend, testing, layout: photoLayout }, location.origin);
+        event.source.postMessage({
+          type: 'pint-calendar-context', friend, testing, layout: photoLayout, syncedDays, captions: savedCaptions, pdfOptions, pdfStatus,
+        }, location.origin);
+      }
+      if (event.data?.type === 'pint-save-pdf-options' && event.data.friend === friend && testing) {
+        const { options, requestId } = event.data;
+        account.client.rpc('save_calendar_pdf_options', { p_friend: friend, p_options: options }).then(({ data, error }) => {
+          if (!error && data) setCustomization(current => current?.friend === friend ? { ...current, pdf_options: data } : current);
+          event.source.postMessage({ type: 'pint-pdf-options-saved', requestId, options: error ? null : data }, location.origin);
+        });
       }
       if (event.data?.type === 'pint-resize') setHeight(Math.max(700, Math.min(10000, Number(event.data.height) || 1700)));
       if (event.data?.type === 'pint-progress') {
         setCompleted(Array.isArray(event.data.completed) ? event.data.completed : friend ? readCompleted(friend, testing) : []);
         setPreviewPhotos(Boolean(testing && event.data.photoPreview));
         muteMusicForPlayer(event.data.spotifyOpen === true);
+      }
+      if (event.data?.type === 'pint-show-memory' && Number.isInteger(event.data.day) && event.data.day >= 1 && event.data.day <= 24) {
+        setCompleted(Array.isArray(event.data.completed) ? event.data.completed : readCompleted(friend, testing));
+        setGallery(event.data.day);
       }
       if (event.data?.type === 'pint-scroll') iframe.current.scrollIntoView({block:'start', behavior:'instant'});
       if (event.data?.type === 'pint-finale' && friend && typeof event.data.message === 'string') {
@@ -266,7 +329,7 @@ export default function App() {
     };
     addEventListener('message', onMessage);
     return () => removeEventListener('message', onMessage);
-  }, [friend, testing, photoLayout]);
+  }, [friend, testing, photoLayout, syncedDays, savedCaptions, pdfOptions, pdfStatus, account.client]);
 
   const allPhotos = (photoSlots?.friend === friend ? photoSlots?.photos : photosManifest[friend]) || {};
   const photoForDay = day => {
@@ -399,7 +462,7 @@ export default function App() {
           onClose={() => setTileEditorRatios(null)}/>}
         {gallery && galleryPhotos.length > 0 && <MemoryGallery key={friend} friend={friend}
           editable={testing && Boolean(calendarSettings) && !calendarSettings.failed} client={account.client}
-          customCaptions={calendarSettings?.captions} onSaveCaptions={saveGalleryCaptions}
+          savedCaptions={savedCaptions} onSaveCaptions={saveGalleryCaptions} initialDay={Number.isInteger(gallery) ? gallery : undefined}
           photos={galleryPhotos} drawing={finishedDrawing} reducedMotion={reducedMotion} onClose={() => setGallery(false)}/>}
         {finale && finale.friend === friend && <GiftScene reducedMotion={reducedMotion}
           message={finale.message} onClose={() => setFinale(null)}/>}

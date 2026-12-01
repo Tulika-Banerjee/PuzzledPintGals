@@ -25,6 +25,18 @@ export function selectCalendarPhotos(tiles) {
   return new Set(Array.from({ length: count }, (_, i) => available[Math.floor((i + .5) * available.length / count)].day));
 }
 
+export function calendarPdfChoices(tiles, options) {
+  const defaults = selectCalendarPhotos(tiles);
+  return Object.fromEntries(tiles.map(tile => {
+    const choice = options?.[tile.day];
+    return [tile.day, {
+      photo: Boolean(tile.photo && (choice?.photo ?? defaults.has(tile.day))),
+      caption: choice?.caption ?? false,
+      theme: choice?.theme ?? true,
+    }];
+  }));
+}
+
 function wrapCaption(context, text, maxWidth) {
   const lines = [];
   let line = '';
@@ -57,6 +69,31 @@ function drawPhoto(context, photo, tile, x, y, width, height) {
     context.translate(-x - width * ax, -y - height * ay);
   }
   context.drawImage(photo, x + (width - w) * ax, y + (height - h) * ay, w, h);
+}
+
+function drawMemoryCaption(context, caption, x, y, width, height) {
+  const padding = Math.min(7, width * .08);
+  const family = 'Sacramento, Georgia, serif';
+  let fontSize = Math.min(16, width * .16, height * .22);
+  let lines = [];
+  for (; fontSize > 4; fontSize -= .5) {
+    context.font = `${fontSize}px ${family}`;
+    lines = caption.split('\n').flatMap(line => wrapCaption(context, line, width - 2 * padding));
+    if (lines.length * fontSize * 1.1 <= height * .36) break;
+  }
+  const lineHeight = fontSize * 1.1;
+  const captionTop = y + height - padding - lines.length * lineHeight;
+  const shadeTop = Math.max(y, captionTop - padding * 2);
+  const gradient = context.createLinearGradient(0, shadeTop, 0, y + height);
+  gradient.addColorStop(0, '#18152200');
+  gradient.addColorStop(.52, '#181522d6');
+  gradient.addColorStop(1, '#181522');
+  context.fillStyle = gradient;
+  context.fillRect(x, shadeTop, width, y + height - shadeTop);
+  context.fillStyle = '#fff1dc';
+  context.textAlign = 'center';
+  context.textBaseline = 'top';
+  lines.forEach((line, i) => context.fillText(line, x + width / 2, captionTop + i * lineHeight, width - 2 * padding));
 }
 
 function drawDateCard(context, tile, artwork, x, y, width, height) {
@@ -110,21 +147,22 @@ function drawDateCard(context, tile, artwork, x, y, width, height) {
   }
 }
 
-async function renderCalendar({ name, year, tiles, board }) {
+async function renderCalendar({ name, year, tiles, board, options }) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(PAGE_WIDTH * 3);
   canvas.height = Math.round(PAGE_HEIGHT * 3);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas rendering unavailable');
   context.scale(canvas.width / PAGE_WIDTH, canvas.height / PAGE_HEIGHT);
-  const photoDays = selectCalendarPhotos(tiles);
+  const choices = calendarPdfChoices(tiles, options);
   const cards = await Promise.all(tiles.map(async tile => {
-    const photo = photoDays.has(tile.day) ? await readImage(tile.photo) : null;
+    const photo = choices[tile.day].photo ? await readImage(tile.photo) : null;
     return { tile, photo, artwork: photo ? null : await loadArtwork(tile.artwork) };
   }));
   await Promise.all([
     document.fonts?.load('600 28px Fraunces'),
     document.fonts?.load('800 22px "DM Sans"'),
+    document.fonts?.load('16px Sacramento'),
   ]).catch(() => {});
 
   const paper = context.createLinearGradient(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
@@ -164,8 +202,13 @@ async function renderCalendar({ name, year, tiles, board }) {
     context.beginPath();
     context.roundRect(x, y, w, h, 3);
     context.clip();
-    if (photo) drawPhoto(context, photo, tile, x, y, w, h);
-    else drawDateCard(context, tile, artwork, x, y, w, h);
+    const choice = choices[tile.day];
+    if (photo) {
+      context.save();
+      drawPhoto(context, photo, tile, x, y, w, h);
+      context.restore();
+      if (choice.caption && tile.caption) drawMemoryCaption(context, tile.caption, x, y, w, h);
+    } else drawDateCard(context, choice.theme ? tile : { ...tile, theme: '' }, artwork, x, y, w, h);
     context.restore();
   }
   return canvas;

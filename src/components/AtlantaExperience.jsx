@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { ADMIN_EMAIL, isAdminPasscode } from '../competition/adminAccount';
+import { isValidPlayerPassphrase, parsePlayerPassphrase, signInWithPlayerPassphrase } from '../competition/playerPassphrase';
 import EntryGlassButton from './EntryGlassButton';
 
 export function StaticAtlanta({phase, onReady}) {
@@ -59,8 +60,13 @@ function CalendarCodeForm({ account }) {
     event.preventDefault();
     if (busy) return;
     const token = code.trim();
-    const adminPasscode = isAdminPasscode(token);
-    if (!adminPasscode && !/^[A-Za-z0-9_-]{32,256}$/.test(token)) {
+    const playerPassphrase = parsePlayerPassphrase(token);
+    const adminPasscode = !playerPassphrase && isAdminPasscode(token);
+    if (playerPassphrase && !isValidPlayerPassphrase(playerPassphrase.passphrase)) {
+      setMessage('Enter the full calendar passphrase from your text.');
+      return;
+    }
+    if (!playerPassphrase && !adminPasscode && !/^[A-Za-z0-9_-]{32,256}$/.test(token)) {
       setMessage('Paste the full calendar code from your text.');
       return;
     }
@@ -71,14 +77,17 @@ function CalendarCodeForm({ account }) {
     setBusy(true);
     setMessage('');
     try {
-      const { error } = adminPasscode
-        ? await account.client.auth.signInWithPassword({ email: ADMIN_EMAIL, password: token })
-        : await account.client.auth.verifyOtp({ token_hash: token, type: 'email' });
+      let result;
+      if (playerPassphrase) result = await signInWithPlayerPassphrase(account.client, playerPassphrase);
+      else if (adminPasscode) result = await account.client.auth.signInWithPassword({ email: ADMIN_EMAIL, password: token });
+      else result = await account.client.auth.verifyOtp({ token_hash: token, type: 'email' });
+      const { error } = result;
       if (!error) setCode('');
       else if (error.status === 429) {
         setMessage('Too many attempts. Wait a moment before trying again.');
       } else if (error.code === 'otp_expired' || [400, 401, 403].includes(error.status)) {
-        setMessage(adminPasscode ? 'That code is invalid.' : 'That code is invalid, expired, or already used. Ask for a fresh code.');
+        setMessage(playerPassphrase ? 'That passphrase didn’t match. Check the spelling and capitalization.'
+          : adminPasscode ? 'That code is invalid.' : 'That code is invalid, expired, or already used. Ask for a fresh code.');
       } else setMessage('Sign-in is unavailable right now. Try again shortly.');
     } catch {
       setMessage('Sign-in is unavailable right now. Try again shortly.');

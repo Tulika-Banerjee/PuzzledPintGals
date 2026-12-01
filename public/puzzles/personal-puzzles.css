@@ -150,8 +150,11 @@
   line-height: 1.5;
 }
 .case-file { max-width: 34rem; margin-inline: auto; }
-.semantic-scores li { display: grid; grid-template-columns: minmax(0,1fr) 1fr auto; gap: .6rem; align-items: center; }
-.semantic-scores meter { width: 100%; accent-color: var(--puzzle-ink); }
+.semantic-scores li, .semantic-starter > div { display: grid; grid-template-columns: minmax(0,1fr) 1fr auto; gap: .6rem; align-items: center; }
+.semantic-scores meter, .semantic-starter meter { width: 100%; accent-color: var(--puzzle-ink); }
+.semantic-starter { margin: .65rem 0; padding: .65rem .8rem; border: 1px solid var(--puzzle-edge); border-radius: 8px; background: var(--puzzle-wash); }
+.semantic-starter-label { display: block; margin-bottom: .3rem; color: var(--puzzle-ink); font-size: .78rem; font-weight: 700; }
+.semantic-starter > div > span { overflow-wrap: anywhere; }
 .puzzle-combobox-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .personal-game .artist-history { max-height: 28rem; margin: .5rem 0 0; list-style: none; }
 .artist-history:empty { display: none; }

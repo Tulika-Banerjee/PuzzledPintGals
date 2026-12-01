@@ -297,23 +297,28 @@ function crossword(el,d,done){
 function semantle(el,d,done){
   const ranked=d.ranked||[];
   const scores=new Map(d.vocabulary
-    ? d.vocabulary.flatMap((tier,index)=>tier.map((word,i)=>[normal(word),[96,84,70,55,36,15][index]-Math.min(i,12)]))
-    : ranked.slice(1).map((word,i)=>[normal(word),Math.round(100*(ranked.length-i-1)/ranked.length)]));
+    ? d.vocabulary.flatMap((tier,index)=>tier.map((word,i)=>[normal(word),{word,score:[96,84,70,55,36,15][index]-Math.min(i,12)}]))
+    : ranked.slice(1).map((word,i)=>[normal(word),{word,score:Math.round(100*(ranked.length-i-1)/ranked.length)}]));
   const answers=[d.answer??ranked[0],...(d.answers||[])].map(normal);
+  const starter=[...scores.values()].filter(({word,score})=>!answers.includes(normal(word))&&Number.isFinite(score))
+    .sort((a,b)=>Math.abs(a.score-50)-Math.abs(b.score-50))[0];
   const guesses=new Map(loadGame(d,[])),results=h('ol','semantic-scores'),message=status();
+  function scoreRow({word,score},element='li'){
+    const item=h(element),meter=h('meter');
+    meter.max=100;meter.value=score;meter.setAttribute('aria-label',word+' closeness: '+score+' out of 100');
+    item.append(h('span',null,word),meter,h('strong',null,score+'/100'));
+    return item;
+  }
   function paint(){
-    results.replaceChildren(...[...guesses.values()].sort((a,b)=>b.score-a.score).map(({word,score})=>{
-      const item=h('li');const meter=h('meter');
-      meter.max=100;meter.value=score;meter.setAttribute('aria-label',word+' closeness: '+score+' out of 100');
-      item.append(h('span',null,word),meter,h('strong',null,score+'/100'));return item;
-    }));
+    results.replaceChildren(...[...guesses.values()].sort((a,b)=>b.score-a.score).map(guess=>scoreRow(guess)));
   }
   const {form}=field('Type a word or phrase',(value,input)=>{
     const key=normal(value);
     if(!key)return;
     if(answers.includes(key)){d.scoring?.attempt();done();return;}
+    if(starter&&key===normal(starter.word)){message.textContent='That’s your starting clue. Try a related word.';return;}
     if(guesses.has(key)){message.textContent='You already tried that guess.';return;}
-    const score=scores.get(key);
+    const score=scores.get(key)?.score;
     if(score===undefined){message.textContent='Outside this puzzle’s curated vocabulary. Try a related term or take a hint.';return;}
     d.scoring?.attempt();
     guesses.set(key,{word:value.trim(),score});input.select();
@@ -321,7 +326,13 @@ function semantle(el,d,done){
     message.textContent=score>=80?'Very warm.':score>=50?'Getting warmer.':'A cooler connection.';
   });
   paint();
-  el.append(instructions('Find the secret word or phrase. Each guess in this puzzle’s curated vocabulary gets a score. Higher means closer.'),form,message,results);
+  el.append(instructions('Find the secret word or phrase. Each guess in this puzzle’s curated vocabulary gets a score. Higher means closer.'));
+  if(starter){
+    const clue=h('div','semantic-starter');
+    clue.append(h('span','semantic-starter-label','Starting clue'),scoreRow(starter,'div'));
+    el.append(clue);
+  }
+  el.append(form,message,results);
 }
 
 function scramble(el,d,done){

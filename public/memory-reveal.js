@@ -162,7 +162,13 @@ export function revealMemory(puzzle, day, after, score) {
   } else {
     photo.append(placeholder());
   }
-  photo.append(element('figcaption', 'memory-letter-date', 'December ' + day));
+  const memoryCaption = puzzle.photo && puzzle.memoryCaption?.trim();
+  if (memoryCaption) {
+    const note = element('figcaption', 'memory-letter-caption', memoryCaption);
+    note.id = 'memory-letter-caption';
+    if (memoryCaption.length > 42) note.classList.add('is-long');
+    photo.append(note);
+  }
   slot.append(photo);
 
   const lid = element('div', 'memory-envelope-lid');
@@ -176,6 +182,7 @@ export function revealMemory(puzzle, day, after, score) {
   skip.type = 'button';
   const showMemory = element('button', 'memory-reveal-continue');
   showMemory.type = 'button';
+  if (memoryCaption) showMemory.setAttribute('aria-describedby', 'memory-letter-caption');
   showMemory.hidden = true;
   showMemory.append(element('span', 'memory-reveal-action-label', 'View your memory'));
 
