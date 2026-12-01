@@ -95,7 +95,11 @@ test('migration enforces identity, bounds, scoring parity, dates, idempotency, p
     assert.equal(summary.openDays,24);
     assert.equal(summary.players.find(row=>row.slug==='upasana').days.reduce((sum, day)=>sum+day.points,0),472);
     assert.deepEqual(Object.keys(summary.players.find(row=>row.slug==='priya').days[0]).sort(),['day','elapsedMs','hints','points']);
-    const layout = { order: Array.from({ length: 24 }, (_, index) => 24 - index), crops: { 24: { x: .2, y: .75, zoom: 1.5 } } };
+    const layout = {
+      order: Array.from({ length: 24 }, (_, index) => 24 - index),
+      crops: { 24: { x: .2, y: .75, zoom: 1.5 } },
+      envelopeCrops: { 24: { x: .35, y: .5, zoom: 1.2, fit: 'contain' } },
+    };
     const caption = (friend, changes) => db.query('select public.save_calendar_captions($1,$2) as captions', [friend, changes]);
     const saveLayout = changes => db.query('select public.save_calendar_layout($1,$2) as layout', ['upasana', changes]);
     const savePdf = changes => db.query('select public.save_calendar_pdf_options($1,$2) as options', ['upasana', changes]);

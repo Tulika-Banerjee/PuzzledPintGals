@@ -151,17 +151,27 @@ export function revealMemory(puzzle, day, after, score) {
   const front = element('div', 'memory-envelope-front');
   const slot = element('div', 'memory-letter-slot');
   const photo = element('figure', 'memory-letter');
+  const photoFrame = element('div', 'memory-letter-picture');
   const placeholder = () => element('span', 'memory-letter-placeholder', '♡');
   if (puzzle.photo) {
     const image = element('img', 'memory-letter-photo');
     image.alt = '';
-    if (puzzle.photoPos) image.style.objectPosition = puzzle.photoPos;
+    const crop = puzzle.envelopeCrop;
+    if (crop && Number.isFinite(crop.x) && crop.x >= 0 && crop.x <= 1
+      && Number.isFinite(crop.y) && crop.y >= 0 && crop.y <= 1
+      && Number.isFinite(crop.zoom) && crop.zoom >= 1 && crop.zoom <= 3) {
+      const position = `${crop.x * 100}% ${crop.y * 100}%`;
+      image.style.objectFit = crop.fit === 'cover' ? 'cover' : 'contain';
+      image.style.objectPosition = image.style.transformOrigin = position;
+      image.style.transform = `scale(${crop.zoom})`;
+    }
     image.addEventListener('error', () => image.replaceWith(placeholder()), { once: true });
     image.src = new URL(puzzle.photo, document.baseURI).href;
-    photo.append(image);
+    photoFrame.append(image);
   } else {
-    photo.append(placeholder());
+    photoFrame.append(placeholder());
   }
+  photo.append(photoFrame);
   const memoryCaption = puzzle.photo && puzzle.memoryCaption?.trim();
   if (memoryCaption) {
     const note = element('figcaption', 'memory-letter-caption', memoryCaption);

@@ -1106,7 +1106,8 @@ function render(){
       const s=load(sk);if(!s.includes(n))save(sk,[...s,n]);
       if(d.t==='songguess'&&d.spotifyTrack)box.querySelector('.spotify-panel iframe')?.remove();
       const captions=sharedCaptions??standaloneCaptions[slug];
-      revealMemory({...d,memoryCaption:captions?.[d.sourceDay]??d.cap},n,()=>{
+      const envelopeCrop=photoLayouts[slug]?.envelopeCrops?.[d.sourceDay];
+      revealMemory({...d,envelopeCrop,memoryCaption:captions?.[d.sourceDay]??d.cap},n,()=>{
         if(!box.isConnected)return;
         reward(details);
         const heading=box.querySelector('h2');
