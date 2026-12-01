@@ -2,6 +2,16 @@ import { calendarCue } from './calendar-sound.js';
 import { crosswordEntries } from './puzzles/rules.js';
 import { mountSongRevealPlayer } from './puzzles/song-player.js';
 
+export function frameMemoryPhoto(image, crop) {
+  if (!crop || !Number.isFinite(crop.x) || crop.x < 0 || crop.x > 1
+    || !Number.isFinite(crop.y) || crop.y < 0 || crop.y > 1
+    || !Number.isFinite(crop.zoom) || crop.zoom < 1 || crop.zoom > 3) return;
+  const position = `${crop.x * 100}% ${crop.y * 100}%`;
+  image.style.objectFit = crop.fit === 'cover' ? 'cover' : 'contain';
+  image.style.objectPosition = image.style.transformOrigin = position;
+  image.style.transform = `scale(${crop.zoom})`;
+}
+
 function showScoreCard(dialog, element, score, day, reducedMotion, onContinue) {
   const view = dialog.ownerDocument.defaultView;
   const summary = element('section', 'memory-score-summary');
@@ -159,15 +169,7 @@ export function revealMemory(puzzle, day, after, score) {
   if (puzzle.photo) {
     const image = element('img', 'memory-letter-photo');
     image.alt = '';
-    const crop = puzzle.envelopeCrop;
-    if (crop && Number.isFinite(crop.x) && crop.x >= 0 && crop.x <= 1
-      && Number.isFinite(crop.y) && crop.y >= 0 && crop.y <= 1
-      && Number.isFinite(crop.zoom) && crop.zoom >= 1 && crop.zoom <= 3) {
-      const position = `${crop.x * 100}% ${crop.y * 100}%`;
-      image.style.objectFit = crop.fit === 'cover' ? 'cover' : 'contain';
-      image.style.objectPosition = image.style.transformOrigin = position;
-      image.style.transform = `scale(${crop.zoom})`;
-    }
+    frameMemoryPhoto(image, puzzle.envelopeCrop);
     image.addEventListener('error', () => image.replaceWith(placeholder()), { once: true });
     image.src = new URL(puzzle.photo, document.baseURI).href;
     photoFrame.append(image);

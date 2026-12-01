@@ -35,7 +35,7 @@ dialog.calendar-photo-editor {
   background: #e7ede1;
 }
 .calendar-photo-editor-preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.calendar-photo-editor-preview[data-surface="envelope"] { background: #f2e9dc; outline: 3px solid #fffaf1; }
+.calendar-photo-editor-preview:is([data-surface="envelope"], [data-surface="reward"]) { background: #f2e9dc; outline: 3px solid #fffaf1; }
 .calendar-photo-editor-controls { display: grid; gap: 7px; min-width: 0; }
 .calendar-photo-editor-controls > :is(label, div),
 .calendar-photo-editor-swap div { display: grid; gap: 3px; font-size: 13px; font-weight: 700; }

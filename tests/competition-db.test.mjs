@@ -99,6 +99,7 @@ test('migration enforces identity, bounds, scoring parity, dates, idempotency, p
       order: Array.from({ length: 24 }, (_, index) => 24 - index),
       crops: { 24: { x: .2, y: .75, zoom: 1.5 } },
       envelopeCrops: { 24: { x: .35, y: .5, zoom: 1.2, fit: 'contain' } },
+      rewardCrops: { 24: { x: .55, y: .1, zoom: 1.1, fit: 'cover' } },
     };
     const caption = (friend, changes) => db.query('select public.save_calendar_captions($1,$2) as captions', [friend, changes]);
     const saveLayout = changes => db.query('select public.save_calendar_layout($1,$2) as layout', ['upasana', changes]);

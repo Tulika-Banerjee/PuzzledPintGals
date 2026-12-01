@@ -7,6 +7,11 @@ import './calendar-photo-editor.css';
 const days = Array.from({ length: 24 }, (_, index) => index + 1);
 const choices = days.map(day => ({ value: String(day), label: `December ${day}` }));
 const framingChoices = [{ value: 'contain', label: 'Show whole photo' }, { value: 'cover', label: 'Fill photo frame' }];
+const photoSurfaces = {
+  tile: { label: 'Calendar tile', dateLabel: 'Calendar tile', cropKey: 'crops', saved: 'Tile photos' },
+  envelope: { label: 'Envelope reveal', dateLabel: 'Envelope date', cropKey: 'envelopeCrops', aspect: 4 / 5, saved: 'Envelope framing' },
+  reward: { label: 'Unlocked memory', dateLabel: 'Memory date', cropKey: 'rewardCrops', aspect: 4 / 3, saved: 'Unlocked memory framing' },
+};
 
 export default function CalendarPhotoEditor({ friend, client, layout, photos, ratios, onSave, onClose }) {
   const [draft, setDraft] = useState(() => layout ?? { order: days, crops: {} });
@@ -17,9 +22,9 @@ export default function CalendarPhotoEditor({ friend, client, layout, photos, ra
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const source = draft.order[day - 1];
-  const envelope = surface === 'envelope';
-  const cropKey = envelope ? 'envelopeCrops' : 'crops';
-  const crop = draft[cropKey]?.[source] ?? (envelope ? { x: .5, y: .5, zoom: 1, fit: 'contain' }
+  const { cropKey, aspect, dateLabel, saved } = photoSurfaces[surface];
+  const tile = surface === 'tile';
+  const crop = draft[cropKey]?.[source] ?? (!tile ? { x: .5, y: .5, zoom: 1, fit: 'contain' }
     : { x: .5, y: .5, zoom: friend === 'upasana' && source === 10 ? 1.13 : 1 });
   const position = `${crop.x * 100}% ${crop.y * 100}%`;
   const otherDay = swapDay === day ? days.find(date => date !== day) : swapDay;
@@ -55,7 +60,7 @@ export default function CalendarPhotoEditor({ friend, client, layout, photos, ra
       if (error || !data) throw new Error(error?.message || 'Couldn’t save the photo edits.');
       onSave(data);
       setDirty(false);
-      setNotice(envelope ? 'Envelope framing saved to the shared calendar.' : 'Tile photos saved to the shared calendar.');
+      setNotice(`${saved} saved to the shared calendar.`);
     } catch (error) {
       setNotice(error.message || 'Couldn’t save the photo edits.');
     } finally {
@@ -63,7 +68,7 @@ export default function CalendarPhotoEditor({ friend, client, layout, photos, ra
     }
   }
   function close() {
-    if (!saving && (!dirty || window.confirm('Discard unsaved tile edits?'))) onClose();
+    if (!saving && (!dirty || window.confirm('Discard unsaved photo edits?'))) onClose();
   }
 
   return <CalendarDialog label="Edit tile photos" className="calendar-photo-editor" onClose={close}>
@@ -72,19 +77,19 @@ export default function CalendarPhotoEditor({ friend, client, layout, photos, ra
       <h2>Edit tile photos</h2>
       <fieldset disabled={saving}>
         <div className="calendar-photo-editor-surfaces" role="group" aria-label="Photo preview">
-          <button type="button" aria-pressed={!envelope} onClick={() => setSurface('tile')}>Calendar tile</button>
-          <button type="button" aria-pressed={envelope} onClick={() => setSurface('envelope')}>Envelope reveal</button>
+          {Object.entries(photoSurfaces).map(([key, { label }]) =>
+            <button key={key} type="button" aria-pressed={surface === key} onClick={() => setSurface(key)}>{label}</button>)}
         </div>
         <div className="calendar-photo-editor-grid">
-          <div className="calendar-photo-editor-preview" data-surface={surface} style={{ '--tile-aspect': envelope ? .8 : ratios[day - 1] || 1 }}>
+          <div className="calendar-photo-editor-preview" data-surface={surface} style={{ '--tile-aspect': aspect ?? (ratios[day - 1] || 1) }}>
             {photoUrl(day)
               ? <img src={base + photoUrl(day)} alt={`Photo preview for December ${day}`}
-                  style={{ objectFit: envelope ? crop.fit : undefined, objectPosition: position, transformOrigin: position, transform: `scale(${crop.zoom})` }}/>
+                  style={{ objectFit: crop.fit, objectPosition: position, transformOrigin: position, transform: `scale(${crop.zoom})` }}/>
               : <p>No photo assigned</p>}
           </div>
           <div className="calendar-photo-editor-controls">
-            <div><span>{envelope ? 'Envelope date' : 'Calendar tile'}</span><CalendarPicker label={envelope ? 'Envelope date' : 'Calendar tile'} value={String(day)} choices={choices} onChange={value => setDay(Number(value))}/></div>
-            {envelope && photoUrl(day) && <div><span>Framing</span><CalendarPicker label="Framing" value={crop.fit} choices={framingChoices} onChange={value => changeCrop('fit', value)}/></div>}
+            <div><span>{dateLabel}</span><CalendarPicker key={surface} label={dateLabel} value={String(day)} choices={choices} onChange={value => setDay(Number(value))}/></div>
+            {!tile && photoUrl(day) && <div><span>Framing</span><CalendarPicker label="Framing" value={crop.fit} choices={framingChoices} onChange={value => changeCrop('fit', value)}/></div>}
             <label htmlFor="calendar-photo-zoom"><span>Zoom <output aria-hidden="true">{Math.round(crop.zoom * 100)}%</output></span>
               <input id="calendar-photo-zoom" type="range" min="1" max="3" step=".01" value={crop.zoom} disabled={!photoUrl(day)}
                 onChange={event => changeCrop('zoom', Number(event.target.value))}/>
@@ -97,17 +102,17 @@ export default function CalendarPhotoEditor({ friend, client, layout, photos, ra
               <input type="range" min="0" max="100" value={Math.round(crop.y * 100)} disabled={!photoUrl(day)}
                 onChange={event => changeCrop('y', Number(event.target.value) / 100)}/>
             </label>
-            <button type="button" disabled={!draft[cropKey]?.[source]} onClick={resetCrop}>{envelope ? 'Reset framing' : 'Reset crop'}</button>
+            <button type="button" disabled={!draft[cropKey]?.[source]} onClick={resetCrop}>{tile ? 'Reset crop' : 'Reset framing'}</button>
           </div>
         </div>
-        {!envelope && <div className="calendar-photo-editor-swap">
+        {tile && <div className="calendar-photo-editor-swap">
           <div><span>Swap with another tile</span><CalendarPicker label="Swap with another tile" value={String(otherDay)}
             choices={choices.filter(choice => Number(choice.value) !== day)} onChange={value => setSwapDay(Number(value))}/></div>
           {photoUrl(otherDay) && <img src={base + photoUrl(otherDay)} alt={`Photo on December ${otherDay}`}/>}
           <button type="button" disabled={!photoUrl(day) || !photoUrl(otherDay)} onClick={swapPhotos}>Swap photos</button>
         </div>}
       </fieldset>
-      <button className="calendar-photo-editor-save" type="submit" disabled={saving || !dirty}>{saving ? 'Saving…' : envelope ? 'Save framing' : 'Save tile edits'}</button>
+      <button className="calendar-photo-editor-save" type="submit" disabled={saving || !dirty}>{saving ? 'Saving…' : tile ? 'Save tile edits' : 'Save framing'}</button>
       {notice && <p role="status">{notice}</p>}
     </form>
   </CalendarDialog>;
