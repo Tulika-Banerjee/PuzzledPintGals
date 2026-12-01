@@ -13,7 +13,7 @@ export const savaniDays = scheduleDays({
     chatPreview: ['I think this is going well?', 'Seen'],
     success: 'A whole K-drama subplot, resolved in five letters.',
   }),
-  2: entry('Brain Rot & Board Games', 'stage', 4, 'Sixteen tabs open in the brain', [
+  2: entry('A Beautiful Mess', 'stage', 4, 'Sixteen tabs open in the brain', [
     'Try reading a few tiles as titles before reading them literally.',
     'One kind of reward can change which actions you’re likely to repeat.',
   ], {

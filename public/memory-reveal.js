@@ -86,11 +86,13 @@ function showScoreCard(dialog, element, score, day, reducedMotion, onContinue) {
     }
     frame = view.requestAnimationFrame(animate);
   }
-  function confirm(event) {
-    const { friend, result } = event.detail ?? {};
-    if (friend !== score.friend || result?.puzzle_day !== day) return;
+  function displayConfirmed(result) {
     display(result.accuracy_score, result.speed_score, result.score);
     label.textContent = result.speed_eligible ? 'Official score confirmed' : 'Official score confirmed · accuracy points only';
+  }
+  function confirm(event) {
+    const { friend, result } = event.detail ?? {};
+    if (friend === score.friend && result?.puzzle_day === day) displayConfirmed(result);
   }
   function stop() {
     view.cancelAnimationFrame(frame);
@@ -110,7 +112,8 @@ function showScoreCard(dialog, element, score, day, reducedMotion, onContinue) {
   }, { once: true });
   dialog.showModal();
   proceed.focus({ preventScroll: true });
-  display(score.accuracy, score.speed, score.points);
+  if (score.confirmedResult) displayConfirmed(score.confirmedResult);
+  else display(score.accuracy, score.speed, score.points);
   return stop;
 }
 

@@ -5,7 +5,7 @@ This creator review contains spoilers for all 24 dates. The puzzles follow the c
 | Day | Puzzle | Pints | Answer and solution notes |
 | --- | --- | --- | --- |
 | 1 | Left on Read · Wordle | 2 | **GHOST**. Six dictionary-checked attempts. The chat art stays above the board. The answer appears on a keepsake after the reveal. |
-| 2 | Brain Rot & Board Games · Connections | 4 | BTS songs **BUTTER, FIRE, BLACK SWAN, IDOL**. Neuroscience terms **SPIKE, PLASTICITY, REWARD, SYNAPSE**. Board games **TURN, DECK, DICE, TOKEN**. Sitcom references **ALEXIS, CLAIRE, DAVID, FLEABAG**. Each group has an explanation. |
+| 2 | A Beautiful Mess · Connections | 4 | BTS songs **BUTTER, FIRE, BLACK SWAN, IDOL**. Neuroscience terms **SPIKE, PLASTICITY, REWARD, SYNAPSE**. Board games **TURN, DECK, DICE, TOKEN**. Sitcom references **ALEXIS, CLAIRE, DAVID, FLEABAG**. Each group has an explanation. |
 | 3 | It’s All in Your Head · Mini Crossword | 3 | Across **NEURON, SYNAPSE**. Down **CORTEX, DOPAMINE, AXON, BRAIN**. All six numbered answers intersect in one connected grid. |
 | 4 | Remember When? · Semantle | 3 | **MEMORY**. The offline vocabulary has 120 guesses in six editorial similarity tiers. **RECALL** is very close, **HIPPOCAMPUS** is connected, and **TRAVEL** is distant. |
 | 5 | A Pinch of Something · Word Scramble | 2 | **MASALA**. The rack contains three As, M, S, and L. The playable title keeps the answer hidden. |

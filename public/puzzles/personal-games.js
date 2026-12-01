@@ -208,11 +208,12 @@ function connections(el,d,done){
       solvedGroups.add(match.index);addGroup(match.group,match.index);
       remember();
       order=order.filter(word=>!selected.has(word));selected.clear();renderWords();
-      if(solvedGroups.size===4)done(d.groups.some(group=>group.explanation)?{result:solved}:undefined);
-      else {
-        calendarCue('match');
-        message.textContent='Group found. '+(4-misses)+' mistakes left.';
-      }
+      calendarCue('match');
+      if(solvedGroups.size===4){
+        tray.remove();
+        message.textContent='All four connections found!';
+        done({reviewActions:bar,result:d.groups.some(group=>group.explanation)?solved:undefined});
+      }else message.textContent='Group found. '+(4-misses)+' mistakes left.';
       return;
     }
     misses++;remember();

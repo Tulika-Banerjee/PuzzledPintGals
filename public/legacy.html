@@ -1105,15 +1105,37 @@ function render(){
       stopTimer();
       const s=load(sk);if(!s.includes(n))save(sk,[...s,n]);
       if(d.t==='songguess'&&d.spotifyTrack)box.querySelector('.spotify-panel iframe')?.remove();
-      const captions=sharedCaptions??standaloneCaptions[slug];
-      const envelopeCrop=photoLayouts[slug]?.envelopeCrops?.[d.sourceDay];
-      revealMemory({...d,envelopeCrop,memoryCaption:captions?.[d.sourceDay]??d.cap},n,()=>{
-        if(!box.isConnected)return;
-        reward(details);
-        const heading=box.querySelector('h2');
-        heading.tabIndex=-1;
-        heading.focus();
-      },score);
+      let confirmedResult;
+      let stopReview=()=>{};
+      if(details?.reviewActions&&score&&!score.testing){
+        const view=window.frameElement?.ownerDocument.defaultView??window;
+        const confirm=({detail})=>{
+          if(detail?.friend===slug&&detail.result?.puzzle_day===n)confirmedResult=detail.result;
+        };
+        view.addEventListener('pint-score-confirmed',confirm);
+        stopReview=()=>view.removeEventListener('pint-score-confirmed',confirm);
+        const disposeScoring=disposePuzzle;
+        disposePuzzle=()=>{stopReview();disposeScoring?.();};
+      }
+      function showReveal(){
+        stopReview();
+        const captions=sharedCaptions??standaloneCaptions[slug];
+        const envelopeCrop=photoLayouts[slug]?.envelopeCrops?.[d.sourceDay];
+        revealMemory({...d,envelopeCrop,memoryCaption:captions?.[d.sourceDay]??d.cap},n,()=>{
+          if(!box.isConnected)return;
+          reward(details);
+          const heading=box.querySelector('h2');
+          heading.tabIndex=-1;
+          heading.focus();
+        },confirmedResult?{...score,confirmedResult}:score);
+      }
+      if(details?.reviewActions){
+        const proceed=h('button','btn continue','Continue');
+        proceed.type='button';
+        proceed.addEventListener('click',showReveal,{once:true});
+        details.reviewActions.replaceChildren(proceed);
+        proceed.focus({preventScroll:true});
+      }else showReveal();
     };
     function addAuthorTools(){
       const panel=h('details','personal-author'),answer=h('p','hint-line');
