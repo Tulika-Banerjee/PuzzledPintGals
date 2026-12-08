@@ -406,7 +406,8 @@ import { personalGames, pintMeter, personalAnswer } from './puzzles/personal-gam
 import { pintTab } from './puzzles/pint-tab.js';
 import { songPlayer } from './puzzles/song-player.js';
 import { frameMemoryPhoto, revealMemory } from './memory-reveal.js';
-import { calendarCue } from './calendar-sound.js';
+import { calendarCue, unlockCalendarAudio } from './calendar-sound.js';
+import { CALENDAR_YEAR as YEAR, canOpenCalendarDay, lastOpenCalendarDay } from './calendar-dates.js';
 import { puzzleProgress } from './puzzles/puzzle-progress.js';
 import { DRAWING_FAREWELL, readDrawing, saveDrawing } from './puzzles/drawing-memory.js';
 import { clearPreviewActivity, startCompetitionSession } from './puzzles/competition-session.js';
@@ -423,7 +424,6 @@ import { clearPreviewActivity, startCompetitionSession } from './puzzles/competi
    days:{3:{t:'wordle',word:'COCOA',photo:'photos/ski-trip.jpg',cap:'Ski trip 2023'}}
    Types: wordle{word} connections{groups:[{name,words:[4]}]} crossword{grid,clues} semantle{ranked:[secret,...closest first]}
           scramble{answer,clue} riddle{q,a} hints{hints:[],answer}.  Optional title:'...' renames the puzzle. */
-const YEAR=2026;
 const embedded=new URLSearchParams(location.search).has('embed')&&window.parent!==window;
 const photoSlots = slug => fetch('./data/'+slug+'-photos.json').then(response => response.ok ? response.json() : {}).catch(() => ({}));
 const [ramyaniPhotos,priyaPhotos,savaniPhotos,shreyaPhotos,photoLayouts,standaloneCaptions] = await Promise.all([
@@ -714,7 +714,7 @@ function enableMagneticMemories(root){
  root.addEventListener('pointerleave',()=>cards.forEach(card=>{card.style.removeProperty('--mx');card.style.removeProperty('--my');card.style.opacity=''}));
 }
 function openMemoryGallery(F,solved,allowPreview,drawing,initialDay){
- const days=allowPreview?Array.from({length:24},(_,i)=>i+1):solved.filter(n=>n>=1&&n<=24).sort((a,b)=>a-b);
+ const days=allowPreview?Array.from({length:24},(_,i)=>i+1):solved.filter(n=>canOpenCalendarDay(n,testing)).sort((a,b)=>a-b);
  if(!days.length)return;
  const overlay=h('section','gallery-overlay');overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','3D memory gallery');
  const close=h('button','gallery-close','✕ Close');const heading=h('h2',null,'Our little moments'),counter=h('p','gallery-counter'),stage=h('div','gallery-stage'),actions=h('div','gallery-actions');
@@ -830,15 +830,19 @@ let showAllPhotosForTesting=false; // visual preview only; never writes completi
 let disposePuzzle;
 let pintVisit=0;
 const displayedPintFills=new Map();
+let openCityPuzzle;
+let renderedOpenThrough;
 function render(){
   disposePuzzle?.();disposePuzzle=null;
   document.onkeydown=null;
+  openCityPuzzle=null;
   const slug=calendarFriend(),app=$('#app');
   app.textContent='';if(!Object.hasOwn(FRIENDS,slug))return home(app);
   const F=FRIENDS[slug],sk=(testing?'adv-preview:':'adv:')+slug;
   const progressSlug=testing?'preview:'+slug:slug;
-  const isOpen=n=>testing||new Date()>=new Date(YEAR,11,n);
-  const solved=load(sk),completed=solved.filter(n=>Number.isInteger(n)&&n>=1&&n<=24).length;
+  renderedOpenThrough=lastOpenCalendarDay();
+  const isOpen=n=>canOpenCalendarDay(n,testing);
+  const solved=load(sk).filter(isOpen),completed=solved.length;
   app.append(adventHero(F.name));
   app.append(h('div','cane'));
   const boardHead=h('div','board-head'),boardActions=h('div','board-actions');
@@ -920,7 +924,7 @@ function render(){
     reset.onclick=()=>{
       if(confirm('Reset the testing progress for '+F.name+'?')){
         for(let day=1;day<=24;day++){
-          if(F.persistPuzzles)puzzleProgress(progressSlug,day).clear();
+          puzzleProgress(progressSlug,day).clear();
           clearPreviewActivity(slug,day);
         }
         save(sk,[]);showAllPhotosForTesting=false;render();
@@ -953,7 +957,7 @@ function render(){
       if(d.classList.contains('flip-tile')&&window.matchMedia('(hover: none)').matches&&!d.classList.contains('flipped')){
         calendarCue('gallery');d.classList.add('flipped');return; // first tap reveals date, second tap opens the day
       }
-      if(!ok){calendarCue('nudge');msg.textContent='Patience! Day '+n+' opens on December '+n+'.';shake(msg);return}
+      if(!isOpen(n)){calendarCue('nudge');msg.textContent='Patience! Day '+n+' opens on December '+n+'.';shake(msg);return}
       calendarCue('date');
       d.classList.add('pop');setTimeout(()=>show(n),310);
     };
@@ -1011,11 +1015,21 @@ function render(){
   fill.style.width=(completed/24*100)+'%';progress.append(fill);app.append(progress);
   app.append(msg);
   if(testing)msg.textContent='Preview mode: all days are unlocked for testing.';
-  function show(n){
+  let cityDay=null;
+  openCityPuzzle=day=>{
+    if(!isOpen(day))return false;
+    if(cityDay!==day)show(day,true);
+    return true;
+  };
+  function show(n,fromCity=false){
+    if(!isOpen(n))return;
     disposePuzzle?.();disposePuzzle=null;
     document.onkeydown=null;
-    const d=dayData(F,n),box=h('div','card personal-puzzle'),back=h('button','back','‹ Back to calendar');
-    if(F.persistPuzzles)d.progress=puzzleProgress(progressSlug,n);
+    cityDay=fromCity?n:null;
+    const d=dayData(F,n),box=h('div','card personal-puzzle'),back=h('button','back',fromCity?'‹ Back to Atlanta':'‹ Back to calendar');
+    const journal=puzzleProgress(progressSlug,n);
+    if(F.persistPuzzles)d.progress=journal;
+    let reviewState;
     const personalized=Boolean(d.pints);
     const alreadySolved=load(sk).includes(n);
     let finishing=false;
@@ -1023,7 +1037,11 @@ function render(){
       render();
       app.querySelectorAll('.door')[n-1]?.focus();
     };
-    back.onclick=returnToCalendar;app.textContent='';
+    back.onclick=()=>{
+      returnToCalendar();
+      if(fromCity&&embedded)parent.postMessage({type:'pint-return-to-city',friend:slug,day:n},location.origin);
+    };
+    app.textContent='';
     const toolbar=h('div','puzzle-toolbar');toolbar.append(back);
     const hero=h('div','hero puzzle-hero personal-heading');
     const date=h('time','eyebrow','DECEMBER '+String(n).padStart(2,'0'));
@@ -1052,6 +1070,54 @@ function render(){
       disposePuzzle=()=>{d.scoring.close();stopTimer();};
     }
     app.append(toolbar,hero,h('div','cane'));
+    function reviewPuzzle(){
+      document.onkeydown=null;
+      box.replaceChildren();
+      const saved=journal.read('review',null);
+      const state=saved?.type===d.t ? saved.state : journal.read('game',null);
+      const heading=h('h2',null,d.t==='airdraw'?'Your Christmas drawing':'Puzzle and solution');
+      heading.tabIndex=-1;
+      const memory=h('button','btn ghost','Back to your memory');
+      memory.onclick=()=>{reward();box.querySelector('.review-solved-puzzle')?.focus();};
+      box.append(heading,memory);
+      if(d.t==='airdraw'){
+        readDrawing(progressSlug).then(drawing=>{
+          if(!box.contains(heading))return;
+          if(!drawing){box.append(h('p',null,'Your drawing is saved on the device you used to make it.'));return;}
+          const image=h('img','puzzle-review-drawing');
+          const url=URL.createObjectURL(drawing);
+          image.src=url;image.alt='Your completed Christmas drawing';
+          image.onload=image.onerror=()=>URL.revokeObjectURL(url);
+          box.append(image);
+        }).catch(()=>{
+          if(box.contains(heading))box.append(h('p',null,'Your drawing couldn’t be opened on this device.'));
+        });
+      }else {
+        const answer=h('section','puzzle-review-answer');
+        const solution=personalAnswer(d);
+        if(solution)answer.append(h('h3',null,d.t==='spellingbee'?'Example solutions':'Solution'),h('p',null,solution));
+        if(saved?.type===d.t&&saved.answer)answer.append(h('h3',null,'Your answer'),h('p',null,saved.answer));
+        if(d.explanations){
+          const clues=h('details','personal-review');
+          clues.append(h('summary',null,'Review the cryptic clues'));
+          for(const [word,explanation] of Object.entries(d.explanations))clues.append(h('p',null,d.clues[word]+' · '+explanation));
+          answer.append(clues);
+        }
+        if(answer.childElementCount)box.append(answer);
+        const engine=personalGames[d.t];
+        if(engine){
+          const board=h('fieldset','personal-game puzzle-review-board');
+          board.disabled=true;
+          board.append(h('legend',null,state===null?'Original puzzle':'Your saved puzzle'));
+          const contents=h('div');
+          board.append(contents);box.append(board);
+          const work=state===null?null:structuredClone(state);
+          engine(contents,{...d,scoring:undefined,onReviewState:undefined,reviewOnly:true,
+            progress:{read:(key,fallback)=>key==='game'?(work??fallback):fallback,write:()=>{}}},()=>{});
+        }
+      }
+      heading.focus();
+    }
     const reward=(details)=>{
       document.onkeydown=null;box.textContent='';box.classList.add('win');
       box.append(h('h2',null,'A memory, unlocked!'));
@@ -1071,6 +1137,10 @@ function render(){
         frame.append(im);pol.append(frame);
       }else pol.append(h('div','ph',d.photoPending?'A photo belongs here. Coming soon ♡':'Your photo goes here ♡'));
       if(d.cap)pol.append(h('p',null,d.cap));box.append(pol);
+      const reviewButton=h('button','btn ghost review-solved-puzzle',d.t==='airdraw'?'View your drawing':'Review puzzle and solution');
+      reviewButton.type='button';reviewButton.onclick=reviewPuzzle;
+      box.append(reviewButton);
+      if(d.t==='airdraw')addChristmasFinale(box,d.gift?{...F,present:d.gift}:F);
       if(details?.result)box.append(details.result);
       if(d.explanations){
         const review=h('details','personal-review');
@@ -1107,6 +1177,8 @@ function render(){
       finishing=true;
       const score=d.scoring?.complete();
       stopTimer();
+      const state=reviewState??journal.read('game',null);
+      if(state!==null||details?.submittedAnswer)journal.write('review',{type:d.t,state,answer:details?.submittedAnswer});
       const s=load(sk);if(!s.includes(n))save(sk,[...s,n]);
       if(d.t==='songguess'&&d.spotifyTrack)box.querySelector('.spotify-panel iframe')?.remove();
       let confirmedResult;
@@ -1149,8 +1221,8 @@ function render(){
       const reset=h('button','btn ghost','Reset this day');
       reset.onclick=()=>{
         disposePuzzle?.();disposePuzzle=null;
-        d.progress?.clear();clearPreviewActivity(slug,n);
-        save(sk,load(sk).filter(day=>day!==n));show(n);
+        journal.clear();clearPreviewActivity(slug,n);
+        save(sk,load(sk).filter(day=>day!==n));show(n,fromCity);
       };
       if(d.t==='airdraw')panel.append(reset);
       else panel.append(reveal,reset,answer);
@@ -1168,7 +1240,7 @@ function render(){
       }
       box.append(panel);
     }
-    if(d.t==='airdraw'){
+    if(d.t==='airdraw'&&!alreadySolved){
       const studio=h('div','personal-game');
       box.append(studio);
       const disposeStudio=personalGames.airdraw(studio,d,async drawing=>{
@@ -1184,15 +1256,14 @@ function render(){
       });
       const disposeScoring=disposePuzzle;
       disposePuzzle=()=>{disposeStudio();disposeScoring?.();};
-      if(load(sk).includes(n))addChristmasFinale(box,d.gift?{...F,present:d.gift}:F);
       if(testing)addAuthorTools();
-    }else if(load(sk).includes(n))reward();else {
+    }else if(alreadySolved)reviewPuzzle();else {
       const engine=personalGames[d.t];
       if(!engine){box.append(h('p','msg','Puzzle type not found: '+d.t));}
       else {
         const game=h('div','personal-game');
         box.append(game);
-        engine(game,{...d,testing},fin);attachHints(box,d);animatePuzzleBoard(box);
+        engine(game,{...d,testing,onReviewState:state=>{reviewState=state;}},fin);attachHints(box,d);animatePuzzleBoard(box);
       }
       if(testing){
         const test=h('button','btn ghost test-solve','✓ Solve this day (testing only)');test.onclick=()=>fin();box.append(test);
@@ -1208,11 +1279,21 @@ function render(){
 }
 mergeSyncedProgress(calendarFriend(),calendarContext?.syncedDays);
 addEventListener('hashchange',render);render();
+function refreshUnlocks(){
+  if(!testing&&!document.hidden&&$('.doors')&&renderedOpenThrough!==lastOpenCalendarDay())render();
+}
+addEventListener('focus',refreshUnlocks);
+document.addEventListener('visibilitychange',refreshUnlocks);
+setInterval(refreshUnlocks,30000);
 if(embedded){
+  addEventListener('pointerup',unlockCalendarAudio,true);
+  addEventListener('keydown',unlockCalendarAudio,true);
   addEventListener('message',event=>{
     const slug=calendarFriend(),message=event.data;
     if(event.origin!==location.origin||event.source!==parent||message?.friend!==slug||!Object.hasOwn(FRIENDS,slug))return;
-    if(message.type==='pint-photo-layout'&&Array.isArray(message.layout?.order)){
+    if(message.type==='pint-open-city-puzzle'){
+      if(openCityPuzzle?.(message.day))parent.postMessage({type:'pint-city-puzzle-opened',friend:slug},location.origin);
+    }else if(message.type==='pint-photo-layout'&&Array.isArray(message.layout?.order)){
       photoLayouts[slug]=message.layout;
       if($('.doors'))render();
     }else if(message.type==='pint-memory-captions'){

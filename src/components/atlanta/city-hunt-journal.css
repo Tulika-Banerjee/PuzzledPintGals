@@ -1,0 +1,564 @@
+@font-face {
+  font-family: 'Atlanta Journal Hand';
+  src: url('/art/journal-hand.woff2') format('woff2');
+  font-display: swap;
+}
+
+dialog.walk-journal-dialog.gallery-overlay {
+  --journal-script: 'Atlanta Journal Hand', 'La Belle Aurore', 'Bradley Hand', cursive;
+  width: min(1000px, calc(100% - 28px));
+  max-height: calc(100dvh - 36px);
+  padding: 40px 8px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #462f22;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  overflow: hidden;
+}
+dialog.walk-journal-dialog::backdrop {
+  background: #0b141bd1;
+  backdrop-filter: blur(3px);
+}
+.walk-journal-dialog .gallery-close { top: 3px; right: 2px; color: #fff3db; }
+.hunt-book {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+.hunt-book-reading {
+  box-sizing: content-box;
+  height: var(--journal-fit-height, auto);
+  overflow: clip;
+  padding: 0 6px 8px;
+}
+.hunt-bookmarks {
+  display: flex;
+  gap: 11px;
+  margin-inline: min(var(--journal-fit-inset, 0px), max(0px, calc((100% - 345px) / 2)));
+  padding: 0 0 0 clamp(16px, 8%, 64px);
+  position: relative;
+  z-index: 2;
+}
+.hunt-bookmarks button {
+  --bookmark-paper: #d9be8f;
+  --bookmark-angle: -3deg;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-width: 106px;
+  justify-content: center;
+  align-items: center;
+  min-height: 42px;
+  margin-bottom: -2px;
+  padding: 7px 12px 8px;
+  border: 0;
+  background: none;
+  color: #422f25;
+  font: 400 clamp(1.38rem, 4.1vw, 1.95rem)/1 var(--journal-script);
+  transform: rotate(var(--bookmark-angle)) scale(.9);
+  transform-origin: center bottom;
+  transition: transform .28s ease;
+}
+.hunt-bookmarks button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(0deg,#a9793a80,transparent 28%), url('/art/journal-rag-paper.jpg') center / cover, var(--bookmark-paper);
+  clip-path: polygon(0 12%,5% 6%,17% 4%,26% 6%,37% 2%,54% 4%,68% 1%,77% 5%,91% 3%,98% 8%,
+    100% 97%,88% 99%,72% 97%,57% 100%,41% 98%,28% 100%,13% 98%,0 99%);
+}
+.hunt-bookmarks button:first-child { border-radius: 7px 11px 0 0; }
+.hunt-bookmarks button:last-child {
+  --bookmark-angle: 2deg;
+  border-radius: 8px 4px 0 0;
+}
+.hunt-bookmarks button[aria-selected="true"] {
+  --bookmark-paper: #f3daa7;
+  transform: rotate(var(--bookmark-angle)) scale(1.08);
+}
+.hunt-bookmarks button[data-taped]::after {
+  content: "";
+  position: absolute;
+  right: -10px;
+  bottom: -13px;
+  width: clamp(44px,6vw,62px);
+  height: 18px;
+  background: linear-gradient(105deg,#aa824658,#d5ac688c 28%,#ebc98b92 76%,#ab7a4684);
+  border-block: 1px solid #f7e2b256;
+  clip-path: polygon(0 5%,98% 0,96% 28%,100% 62%,97% 100%,2% 94%,4% 62%,0 35%);
+  transform: rotate(-27deg);
+  pointer-events: none;
+}
+.hunt-bookmarks button:focus-visible { outline: 2px solid #fff6dc; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .hunt-bookmarks button { transition: none; }
+}
+.hunt-book-spread {
+  --journal-paper: url('/art/journal-rag-paper.jpg');
+  --paper-edge: polygon(0 .9%,7% .35%,16% .6%,24% .15%,36% .55%,46% 0,57% .48%,68% .2%,77% .65%,
+    90% .25%,99.3% .85%,99.9% 13%,99.4% 26%,100% 40%,99.8% 56%,100% 72%,99.6% 88%,99.3% 99%,
+    89% 99.5%,78% 99.15%,65% 99.75%,54% 99.45%,41% 100%,25% 99.55%,13% 99.9%,1% 99%,
+    .25% 90%,.5% 76%,0 66%,.3% 49%,0 33%,.2% 18%);
+  position: relative;
+  display: grid;
+  min-height: clamp(380px, 50vw, 530px);
+  padding: 8px;
+  border: 2px solid #7a6444;
+  border-radius: 22px 18px 19px 17px;
+  background: repeating-linear-gradient(1deg,#4b4d3970 0 1px,transparent 1px 3px),#38392e;
+  box-shadow: 0 22px 45px #070e14ad, 0 4px 0 1px #242820, inset 0 0 0 3px #2b3028;
+  perspective: 1450px;
+  perspective-origin: center 43%;
+  transform-origin: top center;
+  transform: scale(var(--journal-fit-scale, 1));
+}
+.hunt-book-pages {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+}
+.hunt-book-pages[aria-hidden="true"], .hunt-book-pagination[aria-hidden="true"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+.hunt-book-leaf {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  color: #493022;
+}
+.hunt-book-leaf::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 12px 3px 10px 9px;
+  background: linear-gradient(90deg,#8f5e321c,transparent 6%,transparent 89%,#6d3c1c48),
+    var(--journal-paper) center / 100% 100% no-repeat, #edcf9d;
+  box-shadow: inset 0 0 13px #7f4a3263, inset -7px 0 8px #5c301d34;
+  clip-path: var(--paper-edge);
+  pointer-events: none;
+}
+:is(.hunt-book-pages .hunt-book-leaf:nth-child(2), .hunt-book-motion [data-right-leaf])::before {
+  border-radius: 4px 14px 10px 3px;
+  background: linear-gradient(90deg,#6d3c1c56,transparent 8%,transparent 91%,#8f5e321c),
+    var(--journal-paper) 85% 45% / 110% 108% no-repeat, #edcf9d;
+  box-shadow: inset 0 0 13px #7f4a3263, inset 7px 0 8px #5c301d34;
+}
+.hunt-book-copy { padding: clamp(9px, 2.5vw, 26px); }
+.hunt-book-copy h2 {
+  margin: 3px 0 10px;
+  font: 400 clamp(1.55rem, 4.8vw, 2.8rem)/1.02 Sacramento, 'Segoe Script', cursive;
+  color: #4a3225;
+}
+.hunt-book-copy p { margin-bottom: 10px; font-size: clamp(.78rem, 2.1vw, .95rem); }
+.scrap-gift-tally {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px 1%;
+  color: #755039;
+}
+.scrap-gift-tally svg {
+  display: block;
+  width: clamp(43px,7vw,61px);
+  margin-inline-end: 4px;
+  transform: rotate(-6deg);
+}
+.scrap-tally-mark {
+  width: 3px;
+  height: 25px;
+  border-radius: 65% 35% 55% 45%;
+  background: linear-gradient(90deg,#986c4a8f,currentColor 70%,#76523999);
+  transform: rotate(6deg);
+}
+.scrap-tally-mark:nth-of-type(2) {
+  height: 29px;
+  transform: rotate(2deg) translateY(-2px);
+}
+.scrap-tally-mark:nth-of-type(3) {
+  height: 26px;
+  transform: rotate(8deg);
+}
+.hunt-book-testing { display: flex; flex-wrap: wrap; gap: 4px; }
+.hunt-book-testing .walk-button { min-height: 32px; padding: 4px 8px; font-size: .76rem; }
+.scrap-ephemera {
+  display: block;
+  aspect-ratio: var(--piece-proportion);
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.scrap-hunt-index, .scrap-hunt-clues, .scrap-entry, .scrap-studies, .scrap-empty {
+  position: relative;
+  padding: clamp(14px, 3vw, 33px);
+  height: 100%;
+}
+.scrap-entry h2 {
+  position: relative;
+  width: fit-content;
+  max-width: calc(100% - clamp(29px,6vw,67px));
+  margin: 0 0 17px;
+  color: #4a291b;
+  font: 400 clamp(2.35rem,5.2vw,4.15rem)/1.04 var(--journal-script, 'La Belle Aurore', 'Bradley Hand', cursive);
+  text-shadow: .35px .2px #7d54354a;
+  transform: rotate(-1.1deg);
+}
+.scrap-entry h2::after {
+  content: "";
+  display: block;
+  position: absolute;
+  left: 6%;
+  bottom: -4px;
+  width: 76%;
+  height: 8px;
+  border-top: 1.5px solid #81513a;
+  border-radius: 48% 64% 0 0;
+  transform: rotate(-.9deg);
+}
+.scrap-empty p {
+  color: #61412a;
+  font-family: var(--journal-script, 'La Belle Aurore', 'Bradley Hand', cursive);
+}
+.scrap-hunt-rules {
+  position: relative;
+  margin: 5% 3% 2% 2%;
+  font-family: var(--journal-script, 'La Belle Aurore', 'Bradley Hand', cursive);
+}
+.scrap-hunt-rules h3 {
+  margin: 0 0 .3em;
+  color: #713b27;
+  font-size: clamp(1.65rem,2.85vw,2.25rem);
+  font-weight: 400;
+  line-height: 1.12;
+  transform: rotate(-1.8deg);
+}
+.scrap-hunt-rules ol {
+  display: grid;
+  gap: .58em;
+  margin: 0;
+  padding-inline-start: 1.2em;
+  color: #523320;
+  font-size: clamp(1.17rem,2.35vw,1.72rem);
+  line-height: 1.22;
+}
+.scrap-hunt-rules li:nth-child(2) { margin-inline-start: 3%; transform: rotate(.7deg); }
+.scrap-hunt-rules li:nth-child(3) { transform: rotate(-1deg); }
+.scrap-hunt-marks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 4% 7% 0 0;
+}
+.scrap-hunt-marks .scrap-ephemera {
+  width: 25%;
+  opacity: .66;
+  mix-blend-mode: multiply;
+  transform: rotate(-9deg);
+}
+.scrap-hunt-marks .scrap-ephemera:first-child { width: 33%; opacity: .45; }
+.scrap-clue-paper {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  filter: drop-shadow(1px 1px 0 #ab80558a) drop-shadow(2px 4px 4px #754a2c55);
+  pointer-events: none;
+}
+.scrap-clue-paper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 52%,#fff7e043 37%,#ac774426 76%,#83533171 100%),
+    url('/art/journal-rag-paper.jpg') 45% 40% / 135%, #ead0a4;
+  clip-path: polygon(0 22%,1% 18%,3% 18%,4% 15%,7% 15%,9% 11%,12% 12%,14% 9%,18% 10%,
+    21% 8%,22% 5%,27% 6%,31% 3%,33% 4%,36% 2%,40% 3%,45% 0,49% 2%,53% 1%,58% 4%,
+    61% 2%,66% 4%,69% 2%,73% 4%,77% 1%,80% 2%,83% 0,86% 3%,87% 7%,91% 9%,93% 14%,
+    94% 20%,96% 23%,95% 29%,97% 34%,96% 43%,98% 47%,97% 53%,99% 62%,98% 67%,100% 74%,
+    99% 79%,97% 82%,96% 86%,94% 88%,93% 91%,89% 92%,87% 95%,83% 92%,79% 94%,76% 93%,
+    73% 96%,68% 94%,64% 96%,60% 95%,56% 97%,51% 95%,47% 98%,43% 96%,39% 98%,33% 97%,
+    30% 99%,26% 97%,22% 100%,19% 97%,15% 98%,13% 95%,10% 96%,8% 93%,7% 89%,5% 85%,
+    6% 79%,4% 73%,5% 67%,3% 62%,4% 57%,3% 51%,1% 47%,2% 40%,0 34%,1% 28%);
+}
+.scrap-clue-paper::after {
+  content: "";
+  position: absolute;
+  top: 10%;
+  left: 1%;
+  width: 13%;
+  height: 27%;
+  background: linear-gradient(148deg,#fff4d77a 43%,#fae8bf 53%,#70492755 69%,transparent 75%);
+  clip-path: polygon(0 47%,30% 29%,50% 30%,100% 0,74% 44%,48% 53%,29% 87%,5% 100%);
+}
+.scrap-clue {
+  isolation: isolate;
+  position: relative;
+  max-width: 100%;
+  display: grid;
+  align-items: center;
+  width: min(94%, 25rem);
+  min-height: clamp(110px,15vw,182px);
+  margin: 23px 4% 28px 1%;
+  padding: clamp(25px,4.3vw,43px) clamp(22px,4.3vw,40px);
+  transform: rotate(-5deg);
+}
+.scrap-clue:nth-of-type(even) { margin-inline: auto 0; transform: rotate(3deg); }
+.hunt-book-copy .scrap-clue p, .walk-hunt-reveal .scrap-clue p {
+  position: relative;
+  margin: 0;
+  color: #4a2b1e;
+  font: 400 clamp(1.42rem, 3.35vw, 2.5rem)/1.16 var(--journal-script, 'La Belle Aurore', 'Bradley Hand', cursive);
+  text-align: center;
+  user-select: text;
+}
+.walk-hunt-reveal .scrap-clue {
+  width: min(91%, 29rem);
+  min-height: clamp(155px,25vw,230px);
+  margin: 10px auto 26px;
+  text-shadow: none;
+}
+.scrap-tape {
+  position: absolute;
+  z-index: 2;
+  width: clamp(27px,5.7vw,62px);
+  height: clamp(10px,2vw,17px);
+  background: linear-gradient(93deg,#a980477a,#d4ad747d 25%,#ebcb939c 74%,#a97f4972);
+  border-block: 1px solid #f7e2b247;
+  clip-path: polygon(0 4%,99% 0,96% 32%,100% 95%,0 100%,3% 65%);
+  transform: rotate(-23deg);
+  pointer-events: none;
+}
+.scrap-clue-tape-start {
+  top: 5%;
+  left: -1%;
+  width: clamp(43px,7vw,80px);
+  height: clamp(14px,2.4vw,24px);
+  transform: rotate(-31deg);
+}
+.scrap-margins { position: absolute; inset: 0; pointer-events: none; }
+.scrap-margins > .scrap-ephemera { position: absolute; }
+.scrap-entry .scrap-postage { top: 3.5%; right: 6%; width: 13%; transform: rotate(10deg); opacity: .83; }
+.scrap-entry .scrap-postmark { top: 11%; right: 2%; width: 21%; z-index: 2; opacity: .56; transform: rotate(10deg); mix-blend-mode: multiply; }
+.scrap-entry .scrap-footer-art { right: 5%; bottom: 3%; width: 14%; opacity: .79; transform: rotate(-10deg); }
+.scrap-entry.scrap-aquarium .scrap-postage { right: 5%; top: auto; bottom: 5%; transform: rotate(9deg); }
+.scrap-entry.scrap-aquarium .scrap-footer-art { right: 5%; bottom: auto; top: 4%; width: 12%; }
+.scrap-entry.scrap-aquarium .scrap-postmark { top: auto; bottom: 9%; transform: rotate(-8deg); }
+.scrap-entry.scrap-lake .scrap-footer-art { right: 6%; bottom: 5%; transform: rotate(17deg); }
+.scrap-entry.scrap-lake .scrap-postmark { top: 9%; opacity: .38; }
+.scrap-photo { position: relative; margin: 0 4% 19px 1%; transform: rotate(-1.5deg); }
+.scrap-aquarium .scrap-photo { margin-inline: 0 0; transform: rotate(.9deg); }
+.scrap-lake .scrap-photo { margin-inline: 2% 5%; transform: rotate(-2.4deg); }
+.scrap-photo-paper {
+  position: relative;
+  padding: 7px 8px 10px;
+  background: #e7c79a url('/art/journal-rag-paper.jpg') 30% 44% / cover;
+  clip-path: polygon(0 3%,8% 1%,19% 2%,35% .35%,49% 1.6%,65% .3%,73% 1%,88% 0,97% 2%,
+    99% 9%,99.5% 29%,98.7% 47%,100% 67%,98.8% 82%,99% 96%,93% 98%,81% 97%,68% 99%,
+    52% 98%,38% 100%,25% 98.5%,14% 100%,3% 98%,1% 93%,1.4% 76%,0 58%,1.2% 43%,0 23%);
+}
+.scrap-photo { filter: drop-shadow(2px 6px 4px #63392259); }
+.scrap-photo .walk-hunt-sketch {
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: transparent;
+  filter: sepia(.36) contrast(1.06);
+  mix-blend-mode: multiply;
+}
+.scrap-atlanta-sketch {
+  aspect-ratio: 3 / 2;
+}
+.scrap-archive-study .scrap-atlanta-sketch {
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: contrast(.89);
+  mask-image: radial-gradient(ellipse at center,#000 48%,transparent 76%);
+}
+.scrap-tape-start { left: -5px; top: 3px; }
+.scrap-tape-end { right: -4px; bottom: 2px; transform: rotate(-49deg); }
+.scrap-aquarium .scrap-tape-start { left: auto; right: -4px; transform: rotate(23deg); }
+.scrap-lake .scrap-tape-end { transform: rotate(29deg); }
+.scrap-observations {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0 14% 19px 2%;
+}
+.scrap-observations li {
+  position: relative;
+  padding-inline-start: 21px;
+  color: #563321;
+  font: 400 clamp(1.14rem,2.3vw,1.8rem)/1.2 var(--journal-script, 'La Belle Aurore', 'Bradley Hand', cursive);
+  user-select: text;
+  transform: rotate(-.6deg);
+}
+.scrap-observations li::before {
+  content: '✶';
+  position: absolute;
+  left: 0;
+  top: 2px;
+  color: #8a5037;
+  font-size: .7em;
+  pointer-events: none;
+}
+.scrap-observations li:nth-child(even) { transform: rotate(.65deg); color: #674331; margin-inline-start: 6%; }
+.scrap-observations li:first-child::after {
+  content: "";
+  display: block;
+  width: 48%;
+  height: 3px;
+  margin: 1px 0 0 7%;
+  border-bottom: 1px solid #90604284;
+  border-radius: 45%;
+  transform: rotate(-1deg);
+  pointer-events: none;
+}
+.hunt-book-copy .scrap-archive-label {
+  position: relative;
+  isolation: isolate;
+  width: fit-content;
+  max-width: 65%;
+  margin: 2px 0 8px 4%;
+  padding: 7px 14px;
+  color: #70452f;
+  font: 400 clamp(1.05rem,2vw,1.35rem)/1.15 var(--journal-script, 'La Belle Aurore', 'Bradley Hand', cursive);
+  transform: rotate(-4deg);
+}
+.scrap-archive-label .scrap-ephemera {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  aspect-ratio: auto;
+  filter: drop-shadow(1px 2px 2px #59331d34);
+}
+.scrap-studies { min-height: 390px; }
+.scrap-study-collage {
+  position: relative;
+  display: grid;
+  margin: 14px 0 10px;
+  padding-block: 4px 16px;
+  pointer-events: none;
+}
+.scrap-pencil-study {
+  width: 80%;
+  justify-self: center;
+  opacity: .74;
+  mix-blend-mode: multiply;
+}
+.scrap-tower .scrap-study-collage { grid-template-columns: minmax(0,2fr) minmax(0,3fr); }
+.scrap-tower .scrap-pencil-study { grid-area: 1 / 2; width: 96%; transform: rotate(3deg); }
+.scrap-aquarium .scrap-pencil-study { width: 84%; transform: rotate(-2deg); }
+.scrap-lake .scrap-pencil-study { width: 77%; transform: rotate(1deg); }
+.scrap-letter-study {
+  position: relative;
+  grid-area: 1 / 1;
+  align-self: end;
+  z-index: 1;
+  margin: 6px 4px;
+  transform: rotate(-9deg);
+  filter: drop-shadow(2px 4px 3px #5f351d48);
+}
+.scrap-letter-study .scrap-tape { top: 0; left: 4%; }
+.scrap-ink-arrow { position: absolute; width: 19%; left: 44%; top: 69%; color: #734631; opacity: .77; transform: rotate(-26deg); }
+.scrap-aquarium .scrap-ink-arrow { left: 4%; top: 70%; transform: rotate(114deg); }
+.scrap-lake .scrap-ink-arrow { left: 5%; top: 60%; transform: rotate(170deg); }
+.scrap-study-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  margin: 20px 6% 3px 8%;
+  pointer-events: none;
+}
+.scrap-lake .scrap-study-footer { flex-direction: row-reverse; }
+.scrap-study-footer .scrap-postmark { width: 24%; opacity: .42; transform: rotate(-12deg); mix-blend-mode: multiply; }
+.scrap-study-footer .scrap-footer-art { width: 18%; opacity: .65; transform: rotate(12deg); }
+.hunt-book-copy .scrap-marginalia {
+  position: relative;
+  width: fit-content;
+  max-width: 70%;
+  margin: 6px 8% 0 10%;
+  color: #735137;
+  font: 400 clamp(1.18rem,2.3vw,1.75rem)/1.19 var(--journal-script, 'La Belle Aurore', 'Bradley Hand', cursive);
+  transform: rotate(-2.3deg);
+}
+.hunt-book-copy.scrap-aquarium .scrap-marginalia { margin-left: 16%; transform: rotate(1deg); }
+.hunt-book-copy.scrap-lake .scrap-marginalia { margin-left: 24%; }
+.scrap-studies .scrap-annotation {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  max-width: 82%;
+  margin: 16px 4% 0 auto;
+  color: #65422d;
+  font: 400 clamp(1.19rem,2.4vw,1.75rem)/1.22 var(--journal-script, 'La Belle Aurore', 'Bradley Hand', cursive);
+  transform: rotate(-1.2deg);
+}
+.scrap-annotation-label { text-decoration: underline; text-underline-offset: .14em; }
+.hunt-book-pagination button:focus-visible {
+  outline: 2px solid #916331;
+  outline-offset: 4px;
+}
+.hunt-book-copy .scrap-annotation p { font: inherit; margin: .5em 0 0; }
+.hunt-book-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  color: #fff3db;
+  font-size: .82rem;
+}
+.hunt-book-pagination button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  border: 1px solid #bba47c;
+  border-radius: 50%;
+  background: #29332b;
+  color: #fff3db;
+}
+.hunt-book-motion {
+  position: absolute;
+  inset: 8px;
+  z-index: 3;
+  pointer-events: none;
+}
+.hunt-book-spread:has(.hunt-book-motion[data-ready]) > .hunt-book-pages {
+  visibility: hidden;
+}
+
+@media (max-width: 850px) {
+  dialog.walk-journal-dialog.gallery-overlay { width: min(1000px,calc(100% - 14px)); }
+  .scrap-entry .scrap-postage { width: 11%; }
+  .scrap-observations { padding-right: 9%; }
+}
+@media (max-width: 620px) {
+  dialog.walk-journal-dialog.gallery-overlay {
+    max-height: calc(100dvh - 20px);
+    padding: 34px 3px 10px;
+  }
+  .hunt-book-spread { padding: 6px; min-height: 0; }
+  .hunt-book-pages { grid-template-columns: minmax(0,1fr); gap: 3px; }
+  .hunt-book-pages[aria-hidden="true"]:not([data-turn-source]) { display: none; }
+  .hunt-book-motion { inset: 6px; }
+  .hunt-book-leaf:empty { display: none; }
+  :is(.hunt-book-pages .hunt-book-leaf:nth-child(2), .hunt-book-motion [data-right-leaf])::before { border-radius: 5px 8px 10px 7px; }
+  .scrap-hunt-index, .scrap-hunt-clues, .scrap-entry, .scrap-studies, .scrap-empty { padding: 17px 16px; }
+  .scrap-entry h2 { font-size: clamp(2.3rem, 9vw, 3.1rem); }
+  .scrap-photo { margin-bottom: 12px; }
+  .scrap-observations { padding-right: 12%; }
+  .scrap-observations li { font-size: 1.27rem; }
+  .scrap-studies { min-height: 290px; }
+  .scrap-study-collage { margin-block-start: 4px; }
+  .scrap-studies .scrap-annotation { margin-top: 13px; }
+  .scrap-study-footer .scrap-footer-art { width: 14%; }
+  .scrap-clue { margin-bottom: 11px; }
+}

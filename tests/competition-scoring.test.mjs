@@ -4,6 +4,18 @@ import { calculateScore, scoringRules } from '../public/puzzles/competition-scor
 import { puzzleSchedule } from '../public/puzzles/puzzle-schedule.js';
 import { rankPlayers } from '../src/competition/standings.js';
 
+test('the city bonus affects final rankings without changing puzzle points or daily ranks', () => {
+  const players = [
+    { name:'First', bonusPoints:0, days:[{points:80,hints:0,elapsedMs:30000}] },
+    { name:'Second', bonusPoints:50, days:[{points:60,hints:0,elapsedMs:30000}] },
+  ];
+  assert.equal(rankPlayers(players)[0].name,'First');
+  const rows = rankPlayers(players,true);
+  assert.equal(rows[0].name,'Second');
+  assert.equal(rows[0].puzzlePoints,60);
+  assert.equal(rows[0].points,110);
+});
+
 const completed = { status: 'completed', hints: 0, mistakes: 0, attempts: 1, elapsedMs: 60_000, offline: false };
 export const examples = [
   [1, 'wordle', { ...completed, attempts: 2, elapsedMs: 120_000 }, { points: 97, accuracy: 67, speed: 30 }],

@@ -146,6 +146,7 @@ export function useCompetition({ friend, testing, iframe, open, profile }) {
     addEventListener('storage', update);
     addEventListener(OUTBOX_EVENT, update);
     addEventListener('pint-score-confirmed', confirmed);
+    addEventListener('pint-city-bonus-confirmed', refetch);
     addEventListener('focus', refetch);
     const retry = setInterval(() => { sync(); refetch(); }, 30_000);
     return () => {
@@ -155,6 +156,7 @@ export function useCompetition({ friend, testing, iframe, open, profile }) {
       removeEventListener('storage', update);
       removeEventListener(OUTBOX_EVENT, update);
       removeEventListener('pint-score-confirmed', confirmed);
+      removeEventListener('pint-city-bonus-confirmed', refetch);
       removeEventListener('focus', refetch);
     };
   }, [friend, open, testing, refresh, resultsFor, sync, profile]);

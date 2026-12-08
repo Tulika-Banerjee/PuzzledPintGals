@@ -1,6 +1,5 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import PintScoreboard from './PintScoreboard';
-import { useCompetition } from '../competition/useCompetition';
 
 const sidebarViewport = window.matchMedia('(min-width: 1000px)');
 
@@ -17,13 +16,12 @@ function boardStatus(state, testing, client) {
   return testing ? 'Live scores · Read-only in testing mode' : '';
 }
 
-export default function Competition({ friend, testing, iframe, account }) {
+export default function Competition({ friend, testing, state, account }) {
   const [openPreference, setOpenPreference] = useState(null);
   const [signOutError, setSignOutError] = useState(false);
   const isDesktop = useSyncExternalStore(subscribeSidebar, () => sidebarViewport.matches);
   const expanded = openPreference ?? isDesktop;
   const { client, profile } = account;
-  const state = useCompetition({ friend, testing, iframe, profile, open: expanded });
 
   async function signOut() {
     setSignOutError(false);

@@ -803,3 +803,19 @@
 .airdraw-status, .airdraw-keys { color: #52645c; font-size: 12px; margin: 6px 0 0; }
 .airdraw-status:empty { display: none; }
 @media (pointer: coarse) { .airdraw-keys { display: none; } }
+
+.review-solved-puzzle { margin: .5rem auto 1rem; }
+.puzzle-review-answer {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #cfddd3;
+  border-radius: 14px;
+  background: #f0f6ee;
+  color: #274539;
+  overflow-wrap: anywhere;
+}
+.puzzle-review-answer h3, .puzzle-review-answer p { margin: .25rem 0; }
+.puzzle-review-board { min-inline-size: 0; margin: 1rem 0 0; border: 0; padding: 0; }
+.puzzle-review-board legend { font-weight: 700; padding: 0; }
+.puzzle-review-board button:disabled { opacity: .85; }
+.puzzle-review-drawing { display: block; max-width: 100%; height: auto; margin: 1rem auto; border-radius: 12px; }

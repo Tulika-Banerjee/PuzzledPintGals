@@ -1,6 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { evergreenCanopy, foliageGrain } from './evergreenCanopy';
 import { STREET, noise } from './AtlantaSkyline';
+import { finishMaterial } from './SurfaceFinish';
+import LightPool from './LightPool';
+import StreetNetwork from './StreetNetwork';
+import EvergreenStand from './EvergreenStand';
+import { walkPines } from './cityLayout';
 
 export const GLASS_CENTER = .32;
 export const GLASS_RADIUS = 3.04;
@@ -158,7 +164,7 @@ export function GlobeGlass({surface, highlights}) {
   );
 }
 
-const pines=[
+export const pines=[
   [-2.1,.62,.38],[-1.81,1.18,.46],[-1.61,1.34,.3],[-1.5,1.26,.28],[-2.2,-.05,.31],
   [-1.3,1.59,.42],[-1.1,1.54,.33],[-.99,1.78,.35],[-.8,2.01,.41],[-.93,.87,.36],
   [-.12,1.78,.49],[.12,2.01,.37],[.47,1.79,.51],[.61,1.91,.3],[.92,1.68,.44],
@@ -168,7 +174,7 @@ const pines=[
 ];
 const brass='#e1a45b';
 
-function Instances({name, geometry, material, transforms, castShadow=false}) {
+function Instances({name, geometry, sharedGeometry, material, transforms, castShadow=false}) {
   const matrices=useMemo(()=>{
     const dummy=new THREE.Object3D();
     return transforms.map(({at, scale, turn=0})=>{
@@ -180,7 +186,7 @@ function Instances({name, geometry, material, transforms, castShadow=false}) {
     });
   },[transforms]);
   return (
-    <instancedMesh name={name} args={[undefined,undefined,matrices.length]} castShadow={castShadow} receiveShadow
+    <instancedMesh name={name} geometry={sharedGeometry} args={[undefined,undefined,matrices.length]} castShadow={castShadow} receiveShadow
       ref={mesh=>{
         if(!mesh)return;
         matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));
@@ -192,22 +198,25 @@ function Instances({name, geometry, material, transforms, castShadow=false}) {
   );
 }
 
-const treeTiers=pines.flatMap(([x,z,h],i)=>[.25,.43,.63,.81].map((part,level)=>({
-  at:[x,STREET+h*part,z],
-  scale:[h*(.29-.052*level), h*(.59-.061*level), h*(.29-.052*level)],
-  turn:noise(i+level)*Math.PI,
-})));
-const snowTiers=treeTiers.map(({at,scale,turn})=>({
-  at:[at[0],at[1]+scale[1]*.16,at[2]],scale:[scale[0]*.77,scale[1]*.75,scale[2]*.77],turn,
-}));
-const trunks=pines.map(([x,z,h])=>({at:[x,STREET+h*.08,z],scale:[.016,h*.20,.016]}));
-const bulbs=pines.filter((_,i)=>i%3===1).flatMap(([x,z,h],i)=>Array.from({length:13},(_,j)=>{
-  const level=j/13;
-  const angle=j*2.19+i;
-  const radius=h*(.24-level*.15);
-  const scale=.007+noise(j+i)*.006;
-  return {at:[x+Math.cos(angle)*radius,STREET+h*(.22+level*.61),z+Math.sin(angle)*radius],scale:[scale,scale,scale]};
-}));
+function treeDecorations(trees, streetLevel) {
+  const treeTiers=trees.flatMap(([x,z,h],i)=>[.25,.43,.63,.81].map((part,level)=>({
+    at:[x,STREET+h*part,z],
+    scale:[h*(.29-.052*level), h*(.59-.061*level), h*(.29-.052*level)],
+    turn:noise(i+level)*Math.PI,
+  })));
+  const snowTiers=treeTiers.map(({at,scale,turn})=>({
+    at:[at[0],at[1]+scale[1]*.16,at[2]],scale:[scale[0]*.77,scale[1]*.75,scale[2]*.77],turn,
+  }));
+  const trunks=trees.map(([x,z,h])=>({at:[x,STREET+h*.08,z],scale:[.016,h*.20,.016]}));
+  const bulbs=streetLevel ? [] : trees.filter((_,i)=>i%3===1).flatMap(([x,z,h],i)=>Array.from({length:13},(_,j)=>{
+    const level=j/13;
+    const angle=j*2.19+i;
+    const radius=h*(.24-level*.15);
+    const scale=.007+noise(j+i)*.006;
+    return {at:[x+Math.cos(angle)*radius,STREET+h*(.22+level*.61),z+Math.sin(angle)*radius],scale:[scale,scale,scale]};
+  }));
+  return { treeTiers, snowTiers, trunks, bulbs };
+}
 
 const roads=[
   {at:[.03,STREET+.006,.94],size:[3.95,.008,.145]},
@@ -215,12 +224,13 @@ const roads=[
   {at:[.07,STREET+.005,-.82],size:[3.6,.008,.073]},
   ...[-1.83,-1.19,-.73,-.24,.31,.76,1.29,1.8].map(x=>({at:[x,STREET+.007,.075],size:[.054,.009,1.82]})),
 ];
-const icySnow=pines.map(([x,z,h],i)=>({
-  at:[x,STREET+.003,z],
-  scale:[h*(.57+noise(i)*.33),.026,h*(.45+noise(i+36)*.36)],
+const snowBanks=(trees,streetLevel)=>trees.map(([x,z,h],i)=>({
+  at:[x,STREET+(streetLevel ? -.020 : .003),z],
+  scale:[h*(.57+noise(i)*.33),streetLevel ? .023 : .026,h*(.45+noise(i+36)*.36)],
   turn:noise(i)*Math.PI,
 }));
-const lamps=[-1.85,-1.34,-.82,-.28,.26,.78,1.31,1.83].flatMap(x=>[[x,1.026],[x,.851]]);
+export const lamps=[-1.85,-1.34,-.82,-.28,.26,.78,1.31,1.83].flatMap(x=>[[x,1.026],[x,.851]]);
+export const walkLamps=lamps.map(([x,z])=>x===.78&&z===.851?[.758,z]:[x,z]);
 const paving=Array.from({length:13},(_,i)=>Array.from({length:5},(_,j)=>({
   at:[-.39+i*.069,STREET+.009,1.11+j*.089],
   scale:[.061,.013,.081],
@@ -230,39 +240,75 @@ const connectorStripes=Array.from({length:34},(_,i)=>({
   scale:[.056,.002,.006],
 }));
 
-export function Streets() {
+function winterSurface(shader) {
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 streetPoint;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nstreetPoint=(modelMatrix * vec4(position, 1.)).xz;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+varying vec2 streetPoint;
+float surfaceGrain(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+float freckles=surfaceGrain(floor(streetPoint * 680.));
+float frost=sin(streetPoint.x * 82. + sin(streetPoint.y * 25.)) * sin(streetPoint.y * 61.);
+diffuseColor.rgb *= .92 + .16 * freckles + .065 * frost;`);
+}
+
+export function Streets({ streetLevel, daylight }) {
+  const canopy = useMemo(evergreenCanopy, []);
+  const { treeTiers, snowTiers, trunks, bulbs, icySnow } = useMemo(()=>{
+    const trees=streetLevel ? walkPines : pines;
+    return { ...treeDecorations(trees,streetLevel), icySnow:snowBanks(trees,streetLevel) };
+  },[streetLevel]);
+  useEffect(() => () => canopy.dispose(), [canopy]);
+  const fallbackTrees = <>
+    <Instances name="Evergreen trunks" transforms={trunks} geometry={<cylinderGeometry args={[.85,1,1,6]}/>}
+      material={<meshStandardMaterial color="#665346" roughness={.92} {...finishMaterial("bark")}/>}/>
+    <Instances name="Layered evergreens" transforms={treeTiers} sharedGeometry={canopy} castShadow
+      material={<meshStandardMaterial color="#365950" roughness={.9} onBeforeCompile={foliageGrain}/>}/>
+    <Instances name="Snow on the evergreens" transforms={snowTiers} sharedGeometry={canopy}
+      material={<meshStandardMaterial color="#d3e2e4" roughness={.84} onBeforeCompile={foliageGrain}/>}/>
+  </>;
   return (
     <group name="Peachtree corridor and winter plaza">
       <mesh position={[0,STREET-.049,0]} receiveShadow>
         <cylinderGeometry args={[RIM-.027,RIM-.047,.095,100]}/>
-        <meshStandardMaterial color="#dae6e8" roughness={.87}/>
+        <meshStandardMaterial color="#dae6e8" roughness={.87} {...(streetLevel ? finishMaterial('snow') : { onBeforeCompile: winterSurface })}/>
       </mesh>
-      {roads.map(({size,at},i)=>(
-        <mesh key={i} position={at} receiveShadow>
-          <boxGeometry args={size}/><meshStandardMaterial color={i===0?'#889ba6':'#a4b4ba'} roughness={.91}/>
+      {streetLevel ? <StreetNetwork/> : <>
+        {roads.map(({size,at},i)=>(
+          <mesh key={i} position={at} receiveShadow>
+            <boxGeometry args={size}/><meshStandardMaterial color={i===0?'#738696':'#95a5ae'} roughness={.83} onBeforeCompile={winterSurface}/>
+          </mesh>
+        ))}
+        <mesh name="Downtown Connector" position={[0,STREET+.005,-1.13]} receiveShadow>
+          <boxGeometry args={[3.62,.008,.112]}/><meshStandardMaterial color="#657786" roughness={.86}/>
         </mesh>
-      ))}
-      <mesh name="Downtown Connector" position={[0,STREET+.005,-1.13]} receiveShadow>
-        <boxGeometry args={[3.62,.008,.112]}/><meshStandardMaterial color="#657786" roughness={.86}/>
-      </mesh>
-      <Instances name="Connector lane markings" transforms={connectorStripes} geometry={<boxGeometry/>}
-        material={<meshStandardMaterial color="#dad2aa" roughness={.87}/>}/>
-      <Instances name="Plaza paving" transforms={paving} geometry={<boxGeometry/>}
-        material={<meshStandardMaterial color="#aebec3" roughness={.84}/>}/>
+        <Instances name="Connector lane markings" transforms={connectorStripes} geometry={<boxGeometry/>}
+          material={<meshStandardMaterial color="#dad2aa" roughness={.87}/>}/>
+        <Instances name="Plaza paving" transforms={paving} geometry={<boxGeometry/>}
+          material={<meshStandardMaterial color="#aebec3" roughness={.84}/>}/>
+        {[.854,1.025].map(z => <mesh key={z} position={[.03,STREET+.011,z]} receiveShadow>
+          <boxGeometry args={[3.78,.013,.018]}/><meshStandardMaterial color="#c7c9c2" roughness={.77} onBeforeCompile={winterSurface}/>
+        </mesh>)}
+      </>}
       <Instances name="Snow banks" transforms={icySnow} geometry={<sphereGeometry args={[1,8,5]}/>}
         material={<meshStandardMaterial color="#e8eff0" roughness={.88}/>}/>
-      <Instances name="Evergreen trunks" transforms={trunks} geometry={<cylinderGeometry args={[.85,1,1,6]}/>}
-        material={<meshStandardMaterial color="#665346" roughness={.92}/>}/>
-      <Instances name="Layered evergreens" transforms={treeTiers} geometry={<coneGeometry args={[1,1,11]}/>} castShadow
-        material={<meshStandardMaterial color="#31594d" roughness={.9}/>}/>
-      <Instances name="Snow on the evergreens" transforms={snowTiers} geometry={<coneGeometry args={[1,1,12]}/>}
-        material={<meshStandardMaterial color="#d3e2e4" roughness={.84}/>}/>
-      <Instances name="Christmas lights in the evergreens" transforms={bulbs} geometry={<sphereGeometry args={[1,8,5]}/>}
-        material={<meshStandardMaterial color={brass} emissive="#ff871e" emissiveIntensity={0} userData={{nightLight:3.3}}/>}/>
-      {lamps.map(([x,z],i)=>(
+      {streetLevel ? <EvergreenStand trees={walkPines} ground={STREET} lights daylight={daylight} fallback={fallbackTrees}/> : <>
+        {fallbackTrees}
+        <Instances name="Christmas lights in the evergreens" transforms={bulbs} geometry={<sphereGeometry args={[1,8,5]}/>}
+          material={<meshStandardMaterial color={brass} emissive="#ff871e" emissiveIntensity={0} userData={{nightLight:3.3}}/>}/>
+      </>}
+      {(streetLevel ? walkLamps : lamps).map(([x,z],i)=>(
         <group key={i} position={[x,STREET,z]}>
           <mesh position={[0,.095,0]}><cylinderGeometry args={[.0045,.007,.19,7]}/><meshStandardMaterial color="#4d4e48" metalness={.59}/></mesh>
+          <mesh position={[0,.017,0]}><cylinderGeometry args={[.007,.013,.032,9]}/><meshStandardMaterial color="#444b48" metalness={.38}/></mesh>
+          <mesh position={[0,.171,0]}><cylinderGeometry args={[.012,.007,.014,8]}/><meshStandardMaterial color="#746248" metalness={.42}/></mesh>
           <mesh position={[0,.194,0]}><sphereGeometry args={[.017,10,7]}/><meshStandardMaterial color="#e4b679" emissive="#ffae54" emissiveIntensity={0} userData={{nightLight:2.9}}/></mesh>
+          {streetLevel && <>
+            <LightPool position={[0,.021,0]} rotation={[-Math.PI/2,0,0]} size={[.36,.25]} color="#eeb36d" strength={(1-daylight)*.33}/>
+            {[-1,1].flatMap(a=>[-1,1].map(b=><mesh key={a+','+b} position={[a*.011,.194,b*.011]}>
+              <cylinderGeometry args={[.0013,.0019,.032,5]}/><meshStandardMaterial color="#474340" metalness={.57}/>
+            </mesh>))}
+          </>}
           <mesh position={[0,.211,0]}><coneGeometry args={[.023,.021,8]}/><meshStandardMaterial color="#61675b" metalness={.49}/></mesh>
         </group>
       ))}

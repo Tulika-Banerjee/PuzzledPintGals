@@ -1,15 +1,10 @@
 import React, { useState } from 'react';
-import { Award, Brain, CalendarCheck, CalendarDays, ChefHat, ChevronDown, CircleCheck, CircleDashed, Clock3, Coffee, Dog, Lightbulb, Target, Trophy } from 'lucide-react';
-import { formatActiveTime, rankPlayers, SEASON_MAX_POINTS } from '../competition/standings';
+import { Award, Brain, CalendarCheck, CalendarDays, ChefHat, ChevronDown, CircleCheck, CircleDashed, Clock3, Coffee, Dog, Gift, Lightbulb, Target, Trophy } from 'lucide-react';
+import { formatActiveTime, playerTokenNames, rankPlayers, SEASON_MAX_POINTS } from '../competition/standings';
 import CalendarPicker from './CalendarPicker';
+import { bonusPoints } from './atlanta/cityBonus';
 
-const tokens = {
-  ramyani: { name: 'coffee', Icon: Coffee },
-  priya: { name: 'beagle', Icon: Dog },
-  upasana: { name: 'chef’s hat', Icon: ChefHat },
-  savani: { name: 'brain', Icon: Brain },
-  shreya: { name: 'rock' },
-};
+const tokenIcons = { ramyani: Coffee, priya: Dog, upasana: ChefHat, savani: Brain };
 
 const views = [
   { id: 'overall', label: 'Overall' },
@@ -18,7 +13,7 @@ const views = [
 ];
 
 function PlayerToken({ slug, rank }) {
-  const { Icon } = tokens[slug];
+  const Icon = tokenIcons[slug];
   return <span className="pint-scoreboard-token" aria-hidden="true">
     {Icon ? <Icon strokeWidth={1.65} /> : <span className="pint-scoreboard-rock" />}
     {rank && <span className="pint-scoreboard-rank" data-rank={rank}>{rank}</span>}
@@ -26,10 +21,11 @@ function PlayerToken({ slug, rank }) {
 }
 
 function PlayerDetails({ player, view }) {
-  const { completed, points, elapsedMs, hints, best } = player;
+  const { completed, points, elapsedMs, hints, best, puzzlePoints } = player;
   const season = [
     [CalendarCheck, 'Puzzles solved', `${completed}/24`],
     [Trophy, 'Total points', points.toLocaleString()],
+    ...(player.bonusPoints ? [[Gift, 'City bonus', `+${player.bonusPoints} pts`]] : []),
   ];
 
   let metrics = season;
@@ -41,7 +37,7 @@ function PlayerDetails({ player, view }) {
     ];
   } else if (view === 'stats') {
     metrics = [
-      [Target, 'Avg. points', completed ? (points / completed).toFixed(1) : '—'],
+      [Target, 'Avg. points', completed ? (puzzlePoints / completed).toFixed(1) : '—'],
       [Clock3, 'Avg. time', completed ? formatActiveTime(elapsedMs / completed) : '—'],
       ...season,
       [Lightbulb, 'Total hints', hints],
@@ -65,11 +61,12 @@ export default function PintScoreboard({ friend, board, expanded, onToggle, stat
   const day = Math.min(pickedDay ?? openDays, openDays);
   const daily = view === 'daily';
   const stats = view === 'stats';
+  const final = board?.finalScores === true;
   const players = board ? rankPlayers(daily
     ? board.players.map(player => ({ ...player, days: player.days.filter(result => result.day === day) }))
-    : board.players) : [];
+    : board.players,!daily && final) : [];
   const active = players.find(player => player.slug === selected);
-  const maximum = view === 'overall' ? SEASON_MAX_POINTS : 100;
+  const maximum = view === 'overall' ? SEASON_MAX_POINTS + (final ? bonusPoints : 0) : 100;
 
   function handleTabKey(event, index) {
     const direction = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
@@ -108,12 +105,12 @@ export default function PintScoreboard({ friend, board, expanded, onToggle, stat
             </div>}
             <p className="pint-scoreboard-scale">{stats ? 'Average points per solve · 100 max'
               : daily ? (day ? 'Daily points · 100 max' : 'Daily scores open December 1.')
-                : `Season points · ${SEASON_MAX_POINTS.toLocaleString()} max`}</p>
+                : `${final ? 'Final standings' : 'Season points'} · ${maximum.toLocaleString()} max`}</p>
             <ol className="pint-scoreboard-players" aria-label={`${views.find(item => item.id === view).label} standings`}>
-              {players.map(({ slug, name, points, rank, completed }) => {
-                const { name: token } = tokens[slug];
-                const markedRank = !stats && completed > 0 ? rank : null;
-                const value = (daily || stats) && !completed ? null : stats ? points / completed : points;
+              {players.map(({ slug, name, points, puzzlePoints, rank, completed }) => {
+                const token = playerTokenNames[slug]?.toLowerCase();
+                const markedRank = !stats && (completed > 0 || points > 0) ? rank : null;
+                const value = (daily || stats) && !completed ? null : stats ? puzzlePoints / completed : points;
                 const score = value === null ? '—' : stats ? value.toFixed(1) : value.toLocaleString();
                 const scoreLabel = value === null ? 'no score yet' : `${score} ${stats ? 'average points' : 'points'}`;
                 return (

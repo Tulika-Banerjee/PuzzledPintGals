@@ -407,30 +407,6 @@
   .photo-layout-toolbar { top: 62px; left: 10px; }
 }
 
-.atlanta-lighting {
-  position: fixed;
-  z-index: 21;
-  top: 15px;
-  right: 15px;
-  display: flex;
-  gap: 3px;
-  padding: 4px;
-  background: #142337ed;
-  border: 1px solid #d6b9829c;
-  border-radius: 5px;
-}
-.atlanta-lighting button {
-  min-height: 34px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 3px;
-  color: #fff4df;
-  background: transparent;
-  font-size: 12px;
-}
-.atlanta-lighting button[aria-pressed="true"] { background: #f3cb8b; color: #192534; }
-.atlanta-app[data-phase="calendar"] .atlanta-lighting { top: auto; right: auto; bottom: 12px; left: 14px; }
-
 .puzzle-test-link {
   display: inline-flex;
   align-items: center;
@@ -583,55 +559,102 @@
   .has-photo-layout .atlanta-memory { animation: none; }
 }
 
-.calendar-audio {
+.atlanta-utility, .calendar-audio-settings, .walk-map-controls {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  pointer-events: none;
+}
+.atlanta-utility-global {
   position: fixed;
   z-index: 24;
   bottom: max(14px, env(safe-area-inset-bottom));
   right: max(14px, env(safe-area-inset-right));
-  display: grid;
-  justify-items: end;
 }
-.calendar-audio-settings {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
+.atlanta-lighting, .calendar-audio { position: relative; }
+.atlanta-lighting-options, .calendar-audio-warning {
+  position: absolute;
+  z-index: 1;
+  right: calc(100% + 8px);
+  bottom: 0;
+  padding: 6px;
+  border: 1px solid #e0c1939e;
+  border-radius: 13px;
+  color: #fff4df;
+  background: #142337f5;
+  box-shadow: 0 6px 22px #0c192955;
+  pointer-events: auto;
 }
-.calendar-audio-settings button {
-  position: relative;
+.atlanta-lighting-options { display: grid; gap: 4px; }
+.atlanta-lighting-options .walk-button { justify-content: flex-start; min-height: 36px; }
+.atlanta-lighting-options button[aria-pressed="true"] { background: #ebd09b; color: #152235; }
+.calendar-audio .calendar-audio-warning {
+  width: max-content;
+  max-width: 190px;
+  margin: 0;
+  font: 600 12px/1.4 'DM Sans', sans-serif;
+}
+.calendar-record-player {
+  --record-label: #be8267;
+  position: fixed;
+  z-index: 24;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+}
+.calendar-record-player[data-track="1"] { --record-label: #9ab691; }
+.calendar-record-player[data-track="2"] { --record-label: #c2a3c3; }
+.calendar-record-player[data-track="3"] { --record-label: #e4b35c; }
+.calendar-record-player[data-track="4"] { --record-label: #83b4ba; }
+.calendar-record {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid #e5ca9a70;
-  border-radius: 10px;
-  color: #d5c9b7;
-  background: #202a3e;
+  width: 46px;
+  height: 46px;
+  padding: 2px;
+  border: 1px solid #edd5a6b0;
+  border-radius: 50%;
+  background: #171b1e;
+  box-shadow: 0 3px 14px #0b152477;
+  pointer-events: auto;
 }
-.calendar-audio-settings button[aria-pressed="true"] {
-  border-color: #e5ca9a;
-  color: #fff4df;
-  background: #344356;
+.calendar-record:hover { border-color: #fff1ce; }
+.calendar-record-disc {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #161b22 0 4%, transparent 5%),
+    radial-gradient(circle, #eddeaf 0 10%, var(--record-label) 11% 28%, transparent 30%),
+    conic-gradient(from 35deg, transparent, #d9d1b841 20deg, transparent 60deg 175deg, #e9dab44a 195deg, transparent 237deg),
+    repeating-radial-gradient(circle, #191d21 0 2px, #323738 2px 3px);
+  animation: calendar-record-spin 7s linear infinite;
 }
-.calendar-audio-settings button:hover { background: #3c4b60; }
-.calendar-audio-settings button:focus-visible { outline: 2px solid #e2a975; outline-offset: 3px; }
-.calendar-audio-music[aria-pressed="false"]::after {
-  content: '';
+.calendar-record-disc[data-spinning="false"] { animation-play-state: paused; }
+.calendar-record-title {
   position: absolute;
-  width: 19px;
-  height: 1.5px;
-  border-radius: 1px;
-  background: currentColor;
-  box-shadow: 0 1px #202a3e;
-  transform: rotate(-45deg);
-}
-.calendar-audio .calendar-audio-warning {
-  margin: 6px 0 0;
-  padding: 4px 8px;
-  border-radius: 6px;
+  left: calc(100% + 7px);
+  top: 50%;
+  padding: 5px 9px;
+  border: 1px solid #e0c1939e;
+  border-radius: 99px;
   color: #fff4df;
-  background: #202a3e;
-  font: 600 12px/1.4 'DM Sans', sans-serif;
+  background: #142337f5;
+  font-size: 12px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-50%);
+}
+.calendar-record:is(:hover, :focus) + .calendar-record-title { opacity: 1; }
+@keyframes calendar-record-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .calendar-record-disc { animation: none; }
+}
+@media (any-pointer: coarse) {
+  .atlanta-app[data-phase="walk"] .calendar-record-player,
+  .atlanta-app[data-phase="museum"] .calendar-record-player,
+  .atlanta-app[data-phase="stadium"] .calendar-record-player {
+    left: calc(max(16px, env(safe-area-inset-left)) + 98px);
+  }
 }
 
 .airdraw-fanfare {
@@ -681,4 +704,19 @@
 @media (prefers-reduced-motion: reduce) {
   .airdraw-fanfare-card { animation: none; }
   .airdraw-fanfare-card i { display: none; }
+}
+
+.calendar-audio-icon { position: relative; }
+.calendar-audio-icon[aria-pressed="false"]::after {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  width: 23px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  box-shadow: 0 1px #152235;
+  transform: rotate(-45deg);
+  content: '';
+  pointer-events: none;
 }

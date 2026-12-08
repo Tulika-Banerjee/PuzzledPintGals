@@ -5,6 +5,12 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import AtlantaSkyline, { BANK, STREET, noise } from './AtlantaSkyline';
 import AtlantaCampus from './AtlantaCampus';
 import AtlantaLandmarks from './AtlantaLandmarks';
+import CityBulletin from './CityBulletin';
+import AtlantaWalking from './AtlantaWalking';
+import InteriorGlass from './InteriorGlass';
+import { HighMuseumExterior } from './HighMuseum';
+import GeorgiaAquarium from './GeorgiaAquarium';
+import CafeIntermezzo from './CafeIntermezzo';
 import { GLASS_CENTER, GLASS_RADIUS, GlobeBase, GlobeGlass, Streets } from './GlobeDetails';
 
 const ease = THREE.MathUtils.smoothstep;
@@ -205,8 +211,9 @@ const moonColor=new THREE.Color('#b5d0ff');
 const dayAmbient=new THREE.Color('#dceefa');
 const nightAmbient=new THREE.Color('#9eb8ed');
 
-export default function AtlantaWorld({phase, reducedMotion, daylight, input, onReady, onArrive}) {
+export default function AtlantaWorld({phase, reducedMotion, daylight, input, onReady, onArrive, explorer, destination, day: walkDay, onWalkStatus, aerial, friend, board, bulletinStatus}) {
   const {camera, gl, scene, size, invalidate, setDpr}=useThree();
+  const streetLevel=phase==='walk';
   const city=useRef(null);
   const key=useRef(null);
   const ambient=useRef(null);
@@ -233,10 +240,6 @@ export default function AtlantaWorld({phase, reducedMotion, daylight, input, onR
     scene.environment=lighting.texture;
     generator.dispose();
     base.dispose();
-    emissives.current=[];
-    city.current.traverse(object=>{
-      if(object.material?.userData?.nightLight)emissives.current.push(object.material);
-    });
     gl.shadowMap.autoUpdate=false;
     gl.shadowMap.needsUpdate=true;
     return ()=>{
@@ -245,6 +248,13 @@ export default function AtlantaWorld({phase, reducedMotion, daylight, input, onR
       gl.shadowMap.autoUpdate=true;
     };
   },[gl,scene]);
+  useLayoutEffect(()=>{
+    emissives.current=[];
+    city.current.traverse(object=>{
+      if(object.material?.userData?.nightLight)emissives.current.push(object.material);
+    });
+    gl.shadowMap.needsUpdate=true;
+  },[gl,streetLevel]);
   useEffect(()=>{invalidate();},[phase,daylight,reducedMotion,size.width,size.height,invalidate]);
 
   useFrame((_,delta)=>{
@@ -286,7 +296,7 @@ export default function AtlantaWorld({phase, reducedMotion, daylight, input, onR
       }
       camera.fov=THREE.MathUtils.lerp(state.startingFov,camera.aspect<.72?68:63,ease(t,.24,.92));
       if(t===1)onArrive();
-    }else{
+    }else if(phase!=='walk'){
       const calendar=phase==='calendar';
       const position=calendar?calendarPosition:cityPosition;
       const target=calendar?calendarTarget:cityTarget;
@@ -297,9 +307,11 @@ export default function AtlantaWorld({phase, reducedMotion, daylight, input, onR
       camera.fov=THREE.MathUtils.lerp(camera.fov,verticalFov,fit);
     }
     state.shake=reducedMotion||phase!=='globe'?0:Math.max(0,(pointer.shakeUntil-performance.now())/1350)**1.7;
-    camera.lookAt(state.look);
-    if(state.shake>0)camera.rotateZ(Math.sin(performance.now()*.022)*state.shake*.012);
-    camera.updateProjectionMatrix();
+    if(phase!=='walk'){
+      camera.lookAt(state.look);
+      if(state.shake>0)camera.rotateZ(Math.sin(performance.now()*.022)*state.shake*.012);
+      camera.updateProjectionMatrix();
+    }
 
     const distance=camera.position.distanceTo(glassCenter);
     const exterior=phase==='globe'?1:phase==='entering'?ease(distance,GLASS_RADIUS-.13,GLASS_RADIUS+.32):0;
@@ -327,7 +339,7 @@ export default function AtlantaWorld({phase, reducedMotion, daylight, input, onR
     crownLamp.current.intensity=night*.48;
     scene.environmentIntensity=.29+day*.56;
     fog.color.copy(midnightFog).lerp(winterFog,day);
-    fog.density=.019+state.inside*.087;
+    fog.density=streetLevel ? (aerial ? .034 : .119+night*.014) : .019+state.inside*.087;
     emissives.current.forEach(material=>{material.emissiveIntensity=night*1.24*material.userData.nightLight;});
 
     if(phase==='globe'&&!reducedMotion&&!state.adjustedDpr&&delta>0){
@@ -361,11 +373,20 @@ export default function AtlantaWorld({phase, reducedMotion, daylight, input, onR
       <pointLight ref={crownLamp} position={[BANK[0],1.55,BANK[2]+.33]} color="#ffd280" distance={2} decay={2}/>
       <GlobeBase/>
       <group ref={city}>
-        <Streets/>
-        <AtlantaSkyline/>
-        <AtlantaCampus/>
-        <AtlantaLandmarks/>
+        <Streets streetLevel={streetLevel} daylight={daylight}/>
+        <AtlantaSkyline streetLevel={streetLevel}/>
+        <AtlantaCampus streetLevel={streetLevel} daylight={daylight}/>
+        <AtlantaLandmarks streetLevel={streetLevel} explorer={explorer} daylight={daylight}/>
+        <HighMuseumExterior streetLevel={streetLevel}/>
+        {streetLevel && <>
+          <GeorgiaAquarium/>
+          <CafeIntermezzo explorer={explorer} reducedMotion={reducedMotion}/>
+          <CityBulletin board={board} status={bulletinStatus} reducedMotion={reducedMotion}/>
+        </>}
       </group>
+      {streetLevel && <AtlantaWalking city={city} explorer={explorer} destination={destination} day={walkDay} onStatus={onWalkStatus}
+        aerial={aerial} reducedMotion={reducedMotion} friend={friend}/>}
+      {streetLevel && !aerial && <InteriorGlass explorer={explorer} daylight={daylight}/>}
       <GlobeGlass surface={surface} highlights={highlights}/>
       <Snowfall motion={motion} reducedMotion={reducedMotion}/>
     </>

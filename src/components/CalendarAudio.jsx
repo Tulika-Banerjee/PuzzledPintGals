@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Music2, Volume2, VolumeX } from 'lucide-react';
-import { audioPreferences, playAdventSound, setAudioPreference } from '../adventAudio';
+import { Music2, Volume2 } from 'lucide-react';
+import WalkIconButton from './atlanta/WalkIconButton';
+import { advanceBackgroundTrack, audioPreferences, backgroundTrackTitle, playAdventSound, setAudioPreference } from '../adventAudio';
 
-export default function CalendarAudio() {
+export default function CalendarAudio({ showRecord }) {
   const [settings, setSettings] = useState(audioPreferences);
   const [warning, setWarning] = useState(false);
 
@@ -15,17 +16,20 @@ export default function CalendarAudio() {
 
   return (
     <div className="calendar-audio">
+      {showRecord && <div className="calendar-record-player" data-track={settings.track}>
+        <button className="calendar-record" type="button" aria-label="Change background music" onClick={()=>{
+          const track = advanceBackgroundTrack();
+          setSettings(current => ({ ...current, track }));
+        }}>
+          <span className="calendar-record-disc" data-spinning={settings.music} aria-hidden="true"/>
+        </button>
+        <span className="calendar-record-title" role="status">{backgroundTrackTitle(settings.track)}</span>
+      </div>}
       <div className="calendar-audio-settings" role="group" aria-label="Audio">
-        <button type="button" aria-label="Sound effects" aria-pressed={settings.effects}
-          title={settings.effects ? 'Mute sound effects' : 'Enable sound effects'}
-          onClick={() => toggle('effects', !settings.effects)}>
-          {settings.effects ? <Volume2 size={17} aria-hidden="true"/> : <VolumeX size={17} aria-hidden="true"/>}
-        </button>
-        <button type="button" className="calendar-audio-music" aria-label="Christmas music" aria-pressed={settings.music}
-          title={settings.music ? 'Turn off Christmas music' : 'Turn on Christmas music'}
-          onClick={() => toggle('music', !settings.music)}>
-          <Music2 size={17} aria-hidden="true"/>
-        </button>
+        <WalkIconButton icon={Volume2} className="calendar-audio-icon" label="Sound effects" aria-pressed={settings.effects}
+          onClick={() => toggle('effects', !settings.effects)}/>
+        <WalkIconButton icon={Music2} className="calendar-audio-icon" label="Christmas music" aria-pressed={settings.music}
+          onClick={() => toggle('music', !settings.music)}/>
       </div>
       {warning && <p className="calendar-audio-warning" role="status">Sound could not start in this tab.</p>}
     </div>

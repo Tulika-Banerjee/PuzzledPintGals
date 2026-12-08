@@ -55,7 +55,10 @@ function chooseBox(cols, className=''){
 function cellName(i,cols){return 'Row '+(Math.floor(i/cols)+1)+', column '+(i%cols+1);}
 function pressState(button, active){button.setAttribute('aria-pressed',String(active));}
 const loadGame=(d,fallback)=>d.progress?.read('game',fallback)??fallback;
-const saveGame=(d,state)=>d.progress?.write('game',state);
+const saveGame=(d,state)=>{
+  d.progress?.write('game',state);
+  d.onReviewState?.(state);
+};
 const shuffled = items => {
   const copy=[...items];
   for(let i=copy.length-1;i>0;i--){
@@ -148,7 +151,7 @@ function wordle(el,d,done){
       }
       keys.append(row);
     }
-    document.onkeydown=event=>{
+    if(!d.reviewOnly)document.onkeydown=event=>{
       if(!el.isConnected||event.ctrlKey||event.metaKey||event.altKey||event.isComposing||/INPUT|TEXTAREA|SELECT/.test(event.target.tagName))return;
       const letter=event.key==='Backspace'?'DELETE':event.key.toUpperCase();
       if(event.target.closest('button')&&letter==='ENTER')return;
@@ -159,7 +162,8 @@ function wordle(el,d,done){
     };
     el.append(board,keys,message);
     guesses.forEach((word,i)=>score(i,word,wordleScore(d.word,word)));
-    if(round===6)lose();
+    if(guesses.includes(d.word)){over=true;message.textContent='Solved in '+round+(round===1?' guess.':' guesses.');}
+    else if(round===6)lose();
     else if(round)message.textContent=(6-round)+' attempts left.';
   });
 }
@@ -316,7 +320,7 @@ function semantle(el,d,done){
   const {form}=field('Type a word or phrase',(value,input)=>{
     const key=normal(value);
     if(!key)return;
-    if(answers.includes(key)){d.scoring?.attempt();done();return;}
+    if(answers.includes(key)){d.scoring?.attempt();done({submittedAnswer:value.trim()});return;}
     if(starter&&key===normal(starter.word)){message.textContent='That’s your starting clue. Try a related word.';return;}
     if(guesses.has(key)){message.textContent='You already tried that guess.';return;}
     const score=scores.get(key)?.score;
@@ -427,7 +431,7 @@ function whoAmI(el,d,done){
   const {form}=field(d.guessLabel||'Your guess',value=>{
     const guess=normal(value),correct=[d.answer,...(d.alt||[])].some(answer=>normal(answer)===guess);
     if(guess)d.scoring?.attempt(!correct);
-    if(correct)done();
+    if(correct)done({submittedAnswer:value.trim()});
     else message.textContent='That guess doesn’t fit the clues yet.';
   });
   const previouslyRevealed=loadGame(d,1);
@@ -499,7 +503,7 @@ function spotle(el,d,done){
   }
   function record(option){
     const {artist,key}=option;
-    if(artist===mystery){d.scoring?.attempt();done();return;}
+    if(artist===mystery){d.scoring?.attempt();done({submittedAnswer:d.answer||mystery});return;}
     if(seen.has(key)){message.textContent='You already guessed '+artist[0]+'.';return;}
     d.scoring?.attempt();
     paint(option);saved.push({artist,key});saveGame(d,saved);
@@ -829,7 +833,7 @@ function rebus(el,d,done){
   const {form}=field('Your answer',value=>{
     const guess=normal(value),correct=(d.answers||[d.answer]).some(answer=>normal(answer)===guess);
     if(guess)d.scoring?.attempt(!correct);
-    if(correct)done();
+    if(correct)done({submittedAnswer:value.trim()});
     else message.textContent='Try a familiar phrase that describes what you see.';
   });
   el.append(instructions('Which familiar expression does this picture suggest?'),visual,form,message);
@@ -1181,7 +1185,7 @@ function songGuess(el,d,done){
     const guess=normal(value);
     if(!guess){message.textContent='Enter a song title first.';return;}
     d.scoring?.attempt();
-    if([d.answer,...(d.alt||[])].some(answer=>guess===normal(answer))){done();return;}
+    if([d.answer,...(d.alt||[])].some(answer=>guess===normal(answer))){done({submittedAnswer:value.trim()});return;}
     misses++;
     if(d.attempts&&misses===d.attempts){
       reveal();lose();
@@ -1334,7 +1338,7 @@ function pinpoint(el,d,done){
     if(guess)d.scoring?.attempt(!correct);
     if(correct){
       const early=count<=2?'Found it with only '+count+' '+(count===1?'clue!':'clues!'):'';
-      done({message:[early,d.success].filter(Boolean).join(' ')});
+      done({submittedAnswer:value.trim(),message:[early,d.success].filter(Boolean).join(' ')});
     }else message.textContent='That guess doesn’t fit the clues yet.';
   });
   el.append(instructions('Use the clues to find their connection. Guess whenever you’re ready.'));
@@ -1345,7 +1349,7 @@ function pinpoint(el,d,done){
 function riddle(el,d,done){
   const message=status();
   const {form}=field('Your answer',value=>{
-    if(d.a.some(answer=>normal(answer)===normal(value)))done();
+    if(d.a.some(answer=>normal(answer)===normal(value)))done({submittedAnswer:value.trim()});
     else message.textContent=d.tryAgain||'Try another answer that fits every line.';
   });
   if(d.invitation)el.append(h('p','quest-invitation',d.invitation));

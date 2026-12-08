@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Images } from 'lucide-react';
+import { Footprints, Images } from 'lucide-react';
+import AtlantaLighting from './components/atlanta/AtlantaLighting';
 import CalendarAudio from './components/CalendarAudio';
 import CalendarPicker from './components/CalendarPicker';
 import DailyGreeting from './components/DailyGreeting';
@@ -7,10 +8,20 @@ import { Entry, StaticAtlanta, WelcomeOverlay } from './components/AtlantaExperi
 import FloatingMemories from './components/FloatingMemories';
 import SceneFallback from './components/SceneFallback';
 import { getAtlantaLight } from './components/atlanta/atlantaTime';
+import { stadiumScale } from './components/atlanta/walkingMotion';
+import WalkOverlay, { MuseumArtwork } from './components/atlanta/WalkOverlay';
+import { bulletinSite } from './components/atlanta/cityBulletinData';
+import { useCompetition } from './competition/useCompetition';
+import CityBonusDialog from './components/atlanta/CityBonusDialog';
+import useCityHunt from './components/atlanta/useCityHunt';
+import { museumGalleries, unlockedMuseumPhotos } from './components/atlanta/museumPlan';
+import useMuseumCollection from './components/atlanta/useMuseumCollection';
+import { aquariumSite, cafeSite, canOpenCalendarDay, createWalker, destinationForDay, lastOpenCalendarDay, museumSite, openCalendarDays, ponceSite, stadiumSite } from './components/atlanta/atlantaWalk';
+import { scooterSite } from './components/atlanta/streetLife';
 import photosManifest from './data/photos.json';
 import { dailyGreetings } from './data/dailyGreetings';
 import { CAPTIONS_FILE, readCaptionOverrides } from './data/memoryCaptions';
-import { muteMusicForPlayer, playAdventSound } from './adventAudio';
+import { muteMusicForPlayer, playAdventSound, unlockAdventAudio } from './adventAudio';
 import { usePlayerAccount } from './competition/usePlayerAccount';
 import './components/pint-scoreboard.css';
 
@@ -19,10 +30,9 @@ const MemoryGallery = lazy(() => import('./components/MemoryGallery'));
 const GiftScene = lazy(() => import('./components/GiftScene'));
 const Competition = lazy(() => import('./components/Competition'));
 const CalendarPhotoEditor = lazy(() => import('./components/CalendarPhotoEditor'));
+const CityHuntJournal = lazy(() => import('./components/atlanta/CityHuntJournal'));
 const BASE = import.meta.env.BASE_URL;
 const FRIENDS = Object.keys(dailyGreetings);
-const LIGHTING_MODES = ['Auto', 'Day', 'Night'];
-const showLightingControls = import.meta.env.DEV;
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const galleryCrops = {
   // Inside the photograph displayed on the screen in Upasana's Day 13 original.
@@ -73,6 +83,22 @@ function useAtlantaDaylight(mode) {
   return mode === 'Auto' ? auto : Number(mode === 'Day');
 }
 
+function useLastOpenDay() {
+  const [day, setDay] = useState(lastOpenCalendarDay);
+  useEffect(() => {
+    const refresh = () => setDay(lastOpenCalendarDay());
+    const interval = setInterval(refresh, 30_000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  return day;
+}
+
 export default function App() {
   const [route, setRoute] = useState(readRoute);
   const [chapter, setChapter] = useState('globe');
@@ -83,7 +109,8 @@ export default function App() {
   const testing = account.admin;
   const friend = testing || !account.client ? route
     : account.profile?.player_slug === route ? route : null;
-  const phase = friend ? 'calendar' : route ? 'welcome' : chapter;
+  const roaming = rendering3D === true && ['walk', 'museum', 'stadium'].includes(chapter);
+  const phase = friend ? (roaming ? chapter : 'calendar') : route ? 'welcome' : chapter;
   const reducedMotion = useSyncExternalStore(subscribeMotion, () => motionPreference.matches);
   const [completed, setCompleted] = useState(() => friend ? readCompleted(friend, testing) : []);
   const [cloudProgress, setCloudProgress] = useState(null);
@@ -100,8 +127,27 @@ export default function App() {
   const [drawing, setDrawing] = useState(null);
   const [drawingImage, setDrawingImage] = useState(null);
   const [celebrating, setCelebrating] = useState(false);
+  const [requestedWalkDay, setWalkDay] = useState(null);
+  const lastOpenDay = useLastOpenDay();
+  const walkDay = canOpenCalendarDay(requestedWalkDay, testing) ? requestedWalkDay : null;
+  const [walkVenue, setWalkVenue] = useState('museum');
+  const [walkPin, setWalkPin] = useState(null);
+  const [walkStatus, setWalkStatus] = useState('loading');
+  const [aerial, setAerial] = useState(false);
+  const [cityPuzzle, setCityPuzzle] = useState(null);
+  const [nearbyArtwork, setNearbyArtwork] = useState(-1);
+  const [museumPreview, setMuseumPreview] = useState(false);
+  const [museumRoom, setMuseumRoom] = useState(null);
+  const [openedArtwork, setOpenedArtwork] = useState(null);
+  const [bonusOpen, setBonusOpen] = useState(null);
+  const walkOnLogin = useRef(false);
+  const explorer = useRef({ outdoor: createWalker(), indoor: null, aerialView:{yaw:0,pitch:.24}, keys: new Set(), follow: false });
   const iframe = useRef(null);
   const calendarHeading = useRef(null);
+  const competition = useCompetition({ friend, testing, iframe, profile: account.profile,
+    open: Boolean(friend && (phase === 'calendar' || phase === 'walk')) });
+  const bulletinStatus = !account.client || !competition.online || competition.boardError ? 'offline'
+    : competition.board ? 'live' : 'loading';
   const calendarSettings = customization?.friend === friend ? customization : null;
   const photoLayout = calendarSettings?.layout ?? photoLayouts?.[friend];
   const customCaptions = calendarSettings?.captions;
@@ -111,7 +157,20 @@ export default function App() {
     ...captionFile[friend], ...readCaptionOverrides(friend), ...customCaptions,
   } : null, [friend, captionFile, customCaptions]);
   const playerId = !testing && friend && account.profile?.player_slug === friend ? account.profile.id : null;
+  const hunt = useCityHunt({active:phase==='walk',client:account.client,playerId,friend,testing});
+  useEffect(()=>{
+    explorer.current.huntStep=Number.isInteger(hunt.solved) ? hunt.solved : null;
+  },[hunt.solved]);
+  useEffect(()=>{ explorer.current.recordHuntVisit=hunt.recordVisit; },[hunt.recordVisit]);
+  useEffect(()=>{ setBonusOpen(null); },[friend,phase,testing]);
+  const sharedMuseum = useMuseumCollection({
+    active:phase === 'museum', preview:testing && museumPreview, client:account.client, viewerKey:account.admin ? 'calendar-admin' : playerId, base:BASE,
+  });
   const syncedDays = playerId && cloudProgress?.playerId === playerId ? cloudProgress.days : null;
+  const openDays = Array.from({ length: testing ? 24 : lastOpenDay }, (_, index) => index + 1);
+  const venue = { museum: museumSite, aquarium: aquariumSite, cafe: cafeSite, market: ponceSite, news: bulletinSite, stadium: stadiumSite, scooters: scooterSite,
+    pin: { id: 'pin', label: 'Map pin', point: walkPin } };
+  const destination = walkDay ? destinationForDay(walkDay) : venue[walkVenue];
 
   useEffect(() => {
     const onHash = () => setRoute(readRoute());
@@ -124,8 +183,14 @@ export default function App() {
     if (route) history.replaceState(history.state, '', `#${assigned}`);
     else location.hash = assigned;
     setRoute(assigned);
+    if (walkOnLogin.current && rendering3D && !account.admin) {
+      setWalkDay(openCalendarDays().at(-1) ?? null);
+      setWalkStatus('loading');
+      setChapter('walk');
+    }
+    walkOnLogin.current = false;
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [phase, route, account.admin, account.profile?.player_slug]);
+  }, [phase, route, account.admin, account.profile?.player_slug, rendering3D]);
   useEffect(() => {
     setCompleted(friend ? readCompleted(friend, testing) : []);
     setHeight(1700);
@@ -133,6 +198,8 @@ export default function App() {
     setPreviewPhotos(false);
     setFinale(null);
     setTileEditorRatios(null);
+    setOpenedArtwork(null);
+    setCityPuzzle(null);
     setAdminNotice('');
     setCelebrating(false);
     muteMusicForPlayer(false);
@@ -202,6 +269,21 @@ export default function App() {
     if (chapter === 'entering' && (reducedMotion || rendering3D === false)) setChapter('welcome');
   }, [chapter, reducedMotion, rendering3D]);
   useEffect(() => {
+    if (phase !== 'calendar' || cityPuzzle === null || !friend) return;
+    if (!canOpenCalendarDay(cityPuzzle, testing)) {
+      setCityPuzzle(null);
+      return;
+    }
+    const send = () => {
+      if (canOpenCalendarDay(cityPuzzle, testing)) iframe.current?.contentWindow?.postMessage({
+        type: 'pint-open-city-puzzle', friend, day: cityPuzzle,
+      }, location.origin);
+    };
+    send();
+    const retry = setInterval(send, 300);
+    return () => clearInterval(retry);
+  }, [phase, cityPuzzle, friend, testing]);
+  useEffect(() => {
     if (!friend || friend === 'upasana') return;
     const controller = new AbortController();
     fetch(BASE + `data/${friend}-photos.json`, { signal: controller.signal })
@@ -228,6 +310,8 @@ export default function App() {
   function choose(slug) {
     location.hash = slug;
     setRoute(slug);
+    if (walkOnLogin.current && rendering3D && !account.admin) startWalk(openCalendarDays().at(-1) ?? null);
+    walkOnLogin.current = false;
     window.scrollTo({top:0, behavior:'instant'});
   }
 
@@ -261,8 +345,65 @@ export default function App() {
   function leaveCalendar(destination) {
     if (location.hash) location.hash = '';
     setRoute(null);
+    walkOnLogin.current = false;
+    explorer.current.outdoor = createWalker();
     setChapter(destination);
     window.scrollTo({top:0, behavior:'instant'});
+  }
+
+  function startWalk(day, venue = 'museum') {
+    setWalkDay(canOpenCalendarDay(day, testing) ? day : null);
+    setWalkVenue(venue);
+    setWalkStatus('loading');
+    setAerial(false);
+    explorer.current.follow = false;
+    explorer.current.keys.clear();
+    setChapter('walk');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function openWalkDestination(interior = false) {
+    if (walkStatus !== 'arrived' && phase !== 'stadium') return;
+    if (destination.point || destination.outdoorOnly) return;
+    if (walkDay !== null && !canOpenCalendarDay(walkDay, testing)) return;
+    explorer.current.follow = false;
+    explorer.current.keys.clear();
+    if (walkDay && !interior) {
+      setCityPuzzle(walkDay);
+      setChapter('calendar');
+    } else if (destination.id === 'stadium') {
+      explorer.current.outdoor.riding = false;
+      explorer.current.indoor = { x: 0, z: 14 * stadiumScale[2], yaw: -.17, pitch: .13 };
+      setChapter('stadium');
+    } else openMuseum();
+  }
+
+  function exitMuseum() {
+    const outdoor=explorer.current.outdoor;
+    Object.assign(outdoor,{x:2.075,z:.750,yaw:Math.PI,vx:0,vz:0,touch:null});
+    setOpenedArtwork(null);
+    startWalk(walkDay,walkVenue);
+  }
+
+  function openHunt(stop) {
+    const state=explorer.current;
+    state.follow=false;
+    state.keys.clear();
+    Object.assign(state.outdoor,{vx:0,vz:0,touch:null});
+    setBonusOpen(stop);
+  }
+
+  function openMuseum() {
+    const state = explorer.current;
+    if (phase !== 'walk' || !state.cityMap?.nearbyMuseum) return;
+    state.follow = false;
+    state.keys.clear();
+    state.outdoor.riding = false;
+    state.indoor = { x: 0, z: .72, yaw: completed.length ? -.49 : 0, pitch: .035 };
+    setAerial(false);
+    setNearbyArtwork(-1);
+    setMuseumRoom(null);
+    setChapter('museum');
   }
 
   useEffect(() => {
@@ -277,11 +418,17 @@ export default function App() {
       muteMusicForPlayer(event.detail, 'song-reveal');
     }
     document.addEventListener('click', buttonSound, true);
+    window.addEventListener('pointerup', unlockAdventAudio, true);
+    window.addEventListener('keydown', unlockAdventAudio, true);
     window.addEventListener('pint-audio', calendarSound);
+    window.addEventListener('pint-audio-unlock', unlockAdventAudio);
     window.addEventListener('pint-song-reveal', songRevealAudio);
     return () => {
       document.removeEventListener('click', buttonSound, true);
+      window.removeEventListener('pointerup', unlockAdventAudio, true);
+      window.removeEventListener('keydown', unlockAdventAudio, true);
       window.removeEventListener('pint-audio', calendarSound);
+      window.removeEventListener('pint-audio-unlock', unlockAdventAudio);
       window.removeEventListener('pint-song-reveal', songRevealAudio);
     };
   }, []);
@@ -294,6 +441,8 @@ export default function App() {
           type: 'pint-calendar-context', friend, testing, layout: photoLayout, syncedDays, captions: savedCaptions, pdfOptions, pdfStatus,
         }, location.origin);
       }
+      if (event.data?.type === 'pint-city-puzzle-opened' && event.data.friend === friend) setCityPuzzle(null);
+      if (event.data?.type === 'pint-return-to-city' && event.data.friend === friend && rendering3D) startWalk(event.data.day);
       if (event.data?.type === 'pint-save-pdf-options' && event.data.friend === friend && testing) {
         const { options, requestId } = event.data;
         account.client.rpc('save_calendar_pdf_options', { p_friend: friend, p_options: options }).then(({ data, error }) => {
@@ -329,7 +478,7 @@ export default function App() {
     };
     addEventListener('message', onMessage);
     return () => removeEventListener('message', onMessage);
-  }, [friend, testing, photoLayout, syncedDays, savedCaptions, pdfOptions, pdfStatus, account.client]);
+  }, [friend, testing, photoLayout, syncedDays, savedCaptions, pdfOptions, pdfStatus, account.client, rendering3D]);
 
   const allPhotos = (photoSlots?.friend === friend ? photoSlots?.photos : photosManifest[friend]) || {};
   const photoForDay = day => {
@@ -343,17 +492,48 @@ export default function App() {
     };
   };
   const unlocked = [...new Set(completed)]
-    .filter(day => Number.isInteger(day) && day >= 1 && day <= 24)
+    .filter(day => openDays.includes(day))
     .sort((a, b) => a - b)
     .map(photoForDay);
   const galleryPhotos = gallery === 'preview' ? Array.from({length:24}, (_, i) => photoForDay(i+1)) : unlocked;
   const finishedDrawing = drawing && drawing.friend === friend && drawing.testing === testing
-    && drawingImage?.drawing === drawing && completed.includes(24)
+    && drawingImage?.drawing === drawing && openDays.includes(24) && completed.includes(24)
     ? { url: drawingImage.url, farewell: drawing.farewell } : null;
+  const galleries = phase === 'museum' ? museumGalleries.map(room => {
+    if (testing && museumPreview) {
+      const options=sharedMuseum?.customizations?.[room.slug];
+      const captions={...captionFile?.[room.slug], ...readCaptionOverrides(room.slug), ...options?.captions};
+      const photos=unlockedMuseumPhotos(Array.from({length:24},(_,i)=>({day:i+1})),
+        sharedMuseum?.assets?.[room.slug],options?.layout ?? photoLayouts?.[room.slug],BASE,galleryCrops)
+        .map(photo=>({...photo,caption:captions[photo.sourceDay] ?? ''}));
+      return {...room, photos};
+    }
+    let photos=unlockedMuseumPhotos(sharedMuseum?.unlocks?.[room.slug],sharedMuseum?.assets?.[room.slug],
+      photoLayouts?.[room.slug],BASE,galleryCrops);
+    if (room.slug===friend && !testing) {
+      const personal=new Map(photos.map(photo=>[photo.day,photo]));
+      for(const day of new Set([...completed,...(syncedDays ?? [])])) {
+        if (!Number.isInteger(day) || day<1 || day>24 || !openDays.includes(day)) continue;
+        const photo=photoForDay(day);
+        if(photo.url) personal.set(day,photo);
+      }
+      photos=[...personal.values()].sort((a,b)=>a.day-b.day).map(photo=>({
+        ...photo,caption:savedCaptions?.[photo.sourceDay] ?? '',
+      }));
+      if(finishedDrawing) photos.push({url:finishedDrawing.url,caption:'A memory in your own hand'});
+    }
+    return { ...room,photos };
+  }) : [];
+  const museumPhotos = galleries.flatMap(room=>room.photos);
   const galleryCount = (previewPhotos ? 24 : unlocked.length) + Number(Boolean(finishedDrawing));
   const galleryTooltip = galleryCount
     ? `Explore ${galleryCount} ${galleryCount === 1 ? 'memory' : 'memories'} in 3D`
     : 'Solve a puzzle to unlock the Memory Gallery';
+
+  const utilityControls = phase !== 'entering' && <>
+    <AtlantaLighting value={lighting} onChange={setLighting}/>
+    <CalendarAudio showRecord={phase === 'walk'}/>
+  </>;
 
   return (
     <div className={`app-root atlanta-app ${daylight >= .5 ? 'atlanta-day' : 'atlanta-night'}`} data-phase={phase}>
@@ -361,33 +541,77 @@ export default function App() {
         <SceneFallback fallback={<StaticAtlanta phase={phase} onReady={setRendering3D}/>}>
           <Suspense fallback={null}>
             <SnowGlobe phase={phase} daylight={daylight} reducedMotion={reducedMotion}
+              friend={friend} board={competition.board} bulletinStatus={bulletinStatus}
+              explorer={explorer} destination={destination} walkDay={walkDay} onWalkStatus={setWalkStatus}
+              aerial={aerial} onAerial={setAerial}
+              galleries={galleries} onNearby={setNearbyArtwork} onMuseumRoom={setMuseumRoom} onMuseumExit={exitMuseum}
               onReady={setRendering3D} onArrive={() => setChapter('welcome')}/>
           </Suspense>
         </SceneFallback>
       </div>
 
-      {phase !== 'calendar' && <FloatingMemories photos={photosManifest.upasana} base={BASE} editable={import.meta.env.DEV && phase === 'globe'}/>}
+      {(phase === 'globe' || phase === 'entering' || phase === 'welcome') && <FloatingMemories photos={photosManifest.upasana} base={BASE} editable={import.meta.env.DEV && phase === 'globe'}/>}
 
-      {showLightingControls && (
-        <div className="atlanta-lighting" role="group" aria-label="Atlanta lighting">
-          {LIGHTING_MODES.map(mode => <button key={mode} type="button" aria-pressed={lighting === mode}
-            onClick={() => setLighting(mode)}>{mode}</button>)}
-        </div>
-      )}
-
-
-      {phase !== 'entering' && <CalendarAudio/>}
+      {phase !== 'walk' && utilityControls && <div className="atlanta-utility atlanta-utility-global">{utilityControls}</div>}
       {(phase === 'globe' || phase === 'entering') && (
         <Entry phase={phase} ready={rendering3D !== null}
           onEnter={() => {
             playAdventSound('flight');
+            walkOnLogin.current = rendering3D === true;
             setChapter(current => current === 'globe'
               ? (reducedMotion || !rendering3D ? 'welcome' : 'entering') : current);
           }}/>
       )}
       {phase === 'welcome' && <WelcomeOverlay account={account} friends={FRIENDS} onChoose={choose}/>}
+      {roaming && <WalkOverlay phase={phase} controls={utilityControls} day={walkDay} days={openDays}
+        destination={destination} board={competition.board} bulletinStatus={bulletinStatus} status={walkStatus} explorer={explorer} nearby={nearbyArtwork} photos={museumPhotos}
+        galleries={galleries} museumRoom={museumRoom} museumUnavailable={sharedMuseum?.unavailable}
+        museumPreview={testing && museumPreview} onMuseumPreview={testing ? () => {
+          setNearbyArtwork(-1);
+          setOpenedArtwork(null);
+          setMuseumPreview(value=>!value);
+        } : undefined}
+        museumLoading={testing && museumPreview && !sharedMuseum}
+        aerial={aerial} onAerial={setAerial} onMuseum={openMuseum}
+        onHunt={()=>openHunt('journal')}
+        onBonus={()=>{
+          const stop=explorer.current.cityMap?.nearbyBonus;
+          if (stop) openHunt(stop);
+        }}
+        onDestination={value => {
+          if (value === String(walkDay ?? destination.id)) return;
+          const isVenue = Object.hasOwn(venue, value);
+          const day = isVenue ? null : Number(value);
+          if (!isVenue && !canOpenCalendarDay(day, testing)) return;
+          explorer.current.follow = false;
+          setWalkVenue(isVenue ? value : 'museum');
+          setWalkDay(day);
+          setWalkStatus('loading');
+        }} onPin={point => {
+          explorer.current.follow = false;
+          setWalkPin(point);
+          setWalkVenue('pin');
+          setWalkDay(null);
+          setWalkStatus('loading');
+        }} onOpen={openWalkDestination} onCalendar={() => setChapter('calendar')} onExit={phase==='museum' ? exitMuseum : () => startWalk(walkDay, walkVenue)}
+        onInspect={index => {
+          explorer.current.keys.clear();
+          setOpenedArtwork(museumPhotos[index] ?? null);
+        }}/>}
+      {phase === 'museum' && openedArtwork && <MuseumArtwork photo={openedArtwork} onClose={() => setOpenedArtwork(null)}/>}
+      {phase === 'walk' && bonusOpen === 'journal' && <Suspense fallback={null}>
+        <CityHuntJournal solved={hunt.solved} visited={hunt.visited} testing={testing} onVisit={openHunt}
+          onRetry={hunt.retry} onClose={()=>setBonusOpen(null)}/>
+      </Suspense>}
+      {phase === 'walk' && Number.isInteger(bonusOpen) && <CityBonusDialog key={bonusOpen} stop={bonusOpen}
+        solved={hunt.solved} testing={testing} client={account.client} friend={friend}
+        eligible={Boolean(playerId)}
+        onSolve={progress=>{
+          hunt.advance(progress);
+          playAdventSound(bonusOpen===3 ? 'gift' : 'unlock');
+        }} onClose={()=>setBonusOpen(null)}/>}
       {friend && (
-        <div className="atlanta-calendar-content">
+        <div className="atlanta-calendar-content" hidden={phase !== 'calendar'}>
           <main className="calendar-shell calendar-with-pint-board">
             <div className="calendar-head">
               <div className="eyebrow">a December made for you <span aria-hidden="true">✳</span></div>
@@ -410,8 +634,10 @@ export default function App() {
               </>}
             </div>
             <div className="calendar-sidebar">
-              <Suspense fallback={null}><Competition friend={friend} testing={testing} iframe={iframe} account={account}/></Suspense>
+              <Suspense fallback={null}><Competition friend={friend} testing={testing} state={competition} account={account}/></Suspense>
               <div className="calendar-sidebar-actions">
+                {rendering3D && <button className="calendar-sidebar-button" type="button" aria-label="Walk Atlanta" title="Walk Atlanta"
+                  onClick={() => startWalk(openDays.at(-1) ?? null)}><Footprints size={21} aria-hidden="true"/></button>}
                 <div className="calendar-gallery-control">
                   <button className="calendar-sidebar-button" type="button" aria-label="Memory gallery"
                     aria-describedby="calendar-gallery-tooltip"
