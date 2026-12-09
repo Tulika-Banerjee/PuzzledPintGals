@@ -132,7 +132,11 @@
 .pint-scoreboard-chart { padding: 0 9px 9px; }
 
 @media (max-width: 999.98px) {
-  .calendar-sidebar { grid-template-columns: minmax(0, 1fr); }
+  .calendar-sidebar {
+    --calendar-action-count: 2;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .calendar-sidebar[data-walk-available="true"] { --calendar-action-count: 3; }
   .calendar-sidebar-actions,
   .calendar-sidebar > .pint-scoreboard { grid-area: 1 / 1; }
 
@@ -150,7 +154,7 @@
 
   .pint-scoreboard-heading {
     width: var(--calendar-icon-size);
-    margin-inline: auto calc(2 * (var(--calendar-icon-size) + var(--calendar-icon-gap)));
+    margin-inline: auto calc(var(--calendar-action-count) * (var(--calendar-icon-size) + var(--calendar-icon-gap)));
   }
 
   .pint-scoreboard-toggle {

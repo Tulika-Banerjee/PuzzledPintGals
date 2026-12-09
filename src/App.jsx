@@ -633,7 +633,7 @@ export default function App() {
                 {adminNotice && <p role="alert">{adminNotice}</p>}
               </>}
             </div>
-            <div className="calendar-sidebar">
+            <div className="calendar-sidebar" data-walk-available={rendering3D === true}>
               <Suspense fallback={null}><Competition friend={friend} testing={testing} state={competition} account={account}/></Suspense>
               <div className="calendar-sidebar-actions">
                 {rendering3D && <button className="calendar-sidebar-button" type="button" aria-label="Walk Atlanta" title="Walk Atlanta"
